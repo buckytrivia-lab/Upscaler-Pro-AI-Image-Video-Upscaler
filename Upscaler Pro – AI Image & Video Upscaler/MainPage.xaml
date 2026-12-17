@@ -179,7 +179,7 @@
                                     <Border Grid.Column="3" HorizontalAlignment="Center" ToolTipService.ToolTip="{x:Bind Label, Mode=OneWay}" Background="{ThemeResource PanelLine}" Padding="8,5" CornerRadius="16" VerticalAlignment="Center">
                                         <TextBlock Text="{x:Bind Badge, Mode=OneWay}" FontWeight="SemiBold" FontSize="12" Foreground="{ThemeResource Orange}"/>
                                     </Border>
-                                    <Button Grid.Column="4" Padding="6" Click="Compare" IsEnabled="{x:Bind Ready, Mode=OneWay}" Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="Compare" ToolTipService.ToolTip="Compare after AI export">
+                                    <Button Grid.Column="4" Padding="6" Click="Compare" Loaded="TrackCompare" Unloaded="UntrackCompare" IsEnabled="{x:Bind CanCompare, Mode=OneWay}" Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="Compare" ToolTipService.ToolTip="Compare after AI export">
                                         <Viewbox Width="24" Height="16" Stretch="Uniform">
                                             <PathIcon Width="34" Height="21" Data="F0 M0,12 Q0,8 3,5 L6,2.5 Q7,2 9,2 L10,1 Q12,-1 14,1.5 Q16,0.5 18,1.5 Q20,-1 22,1 L23,2 Q25,2 26,2.5 L29,5 Q32,8 32,12 A7,7 0 0 1 18,12.7 Q16,13.5 14,12.7 A7,7 0 0 1 0,12 Z M2,12 A5,5 0 1 0 12,12 A5,5 0 1 0 2,12 Z M20,12 A5,5 0 1 0 30,12 A5,5 0 1 0 20,12 Z M14.5,9 A1.5,1.5 0 1 0 17.5,9 A1.5,1.5 0 1 0 14.5,9 Z M4,12 Q4,9 7,9 A0.7,0.7 0 0 1 7,10.4 Q5.4,10.4 5.4,12 A0.7,0.7 0 0 1 4,12 Z M22,12 Q22,9 25,9 A0.7,0.7 0 0 1 25,10.4 Q23.4,10.4 23.4,12 A0.7,0.7 0 0 1 22,12 Z"/>
                                         </Viewbox>

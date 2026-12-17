@@ -41,13 +41,49 @@ public sealed partial class MainPage : Page
     private MainWindow host = null!;
     private bool closing;
 
-    public MainPage() => InitializeComponent();
+    private readonly DispatcherTimer outputCheck = new() { Interval = TimeSpan.FromSeconds(2) };
+
+    public MainPage()
+    {
+        InitializeComponent();
+        outputCheck.Tick += (_, _) => CheckVisibleOutputs();
+    }
+
+    private readonly HashSet<Button> compareButtons = [];
+    private void TrackCompare(object sender, RoutedEventArgs e)
+    {
+        compareButtons.Add((Button)sender);
+        if (!outputCheck.IsEnabled) outputCheck.Start();
+    }
+
+    private void UntrackCompare(object sender, RoutedEventArgs e)
+    {
+        compareButtons.Remove((Button)sender);
+        if (compareButtons.Count == 0) outputCheck.Stop();
+    }
+
+    private bool checking;
+    private async void CheckVisibleOutputs()
+    {
+        if (checking || page != images) return;
+        checking = true;
+        try
+        {
+            foreach (var button in compareButtons.ToArray())
+                if (button.DataContext is MediaJob job && job.Ready) await job.CheckOutputAsync();
+        }
+        finally { checking = false; }
+    }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
         host = (MainWindow)e.Parameter;
         host.AppWindow.Closing += Closing;
+        host.Activated += (_, args) =>
+        {
+            if (args.WindowActivationState != WindowActivationState.Deactivated) CheckVisibleOutputs();
+        };
         Nav.SelectedItem = Nav.MenuItems[0];
         if (page == null) Select(images);
     }
@@ -439,6 +475,7 @@ public sealed partial class MainPage : Page
             job.OutputRevision = File.GetLastWriteTimeUtc(job.Saved).Ticks;
             job.Elapsed = $"{clock.Elapsed.TotalSeconds:F1}s";
             job.Update(JobState.Completed, $"{job.Elapsed} · {job.Result.Engine}");
+            await job.CheckOutputAsync();
         }
         catch (OperationCanceledException) { Forget(images, job); images.Message = "Job cancelled."; }
         catch (Exception ex)
@@ -468,8 +505,9 @@ public sealed partial class MainPage : Page
     private async void Compare(object sender, RoutedEventArgs e)
     {
         var job = Item(sender);
+        await job.CheckOutputAsync();
+        if (!job.Ready || !job.CanCompare) return;
         if (comparisons.TryGetValue(job, out var existing)) { existing.Activate(); return; }
-        if (!job.Ready) return;
         try
         {
             job.VerifySource();

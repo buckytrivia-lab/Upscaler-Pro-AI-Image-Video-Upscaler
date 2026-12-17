@@ -40,6 +40,22 @@ public sealed partial class MediaJob : INotifyPropertyChanged
     public string Elapsed { get; internal set; } = "";
     public string Label { get; private set; }
     public bool Ready => State == JobState.Completed;
+    public bool CanCompare { get; private set; }
+    internal async System.Threading.Tasks.Task CheckOutputAsync()
+    {
+        if (!Ready) return;
+        string path = Saved;
+        bool available = await System.Threading.Tasks.Task.Run(() =>
+        {
+            try { return File.Exists(path) && File.GetLastWriteTimeUtc(path).Ticks == OutputRevision; }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        });
+        if (!Ready) return;
+        if (available == CanCompare) return;
+        CanCompare = available;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanCompare)));
+    }
     public string Badge => State switch
     {
         JobState.Completed => "✓ Completed",
