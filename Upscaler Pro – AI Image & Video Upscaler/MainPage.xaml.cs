@@ -110,6 +110,7 @@ public sealed partial class MainPage : Page
         if (_info == null) return;
         Compare.Visibility = Enhanced.Visibility = Visibility.Collapsed;
         Enhanced.Source = null;
+        OpenFolder.Visibility = Visibility.Collapsed;
         Status.Text = "";
         Resolution.Visibility = Visibility.Visible;
         Resolution.Text = $"{_info.Width * _scale} × {_info.Height * _scale} pixels";
@@ -171,6 +172,7 @@ public sealed partial class MainPage : Page
     {
         base.OnNavigatedTo(e);
         _owner = (Window)e.Parameter;
+        RefreshPaths();
         _owner.AppWindow.Closing += OnClosing;
     }
 
@@ -204,19 +206,69 @@ public sealed partial class MainPage : Page
         });
     }
 
-    private void ShowSettings(object sender, RoutedEventArgs e) => ((MainWindow)_owner).Settings((Button)sender);
+    private MainWindow Host => (MainWindow)_owner;
+    private string? _imageFolder, _videoFolder, _savedFolder;
+
+    private void RefreshPaths()
+    {
+        void Show(TextBlock label, HyperlinkButton reset, string? folder)
+        {
+            string path = folder ?? Host.Destination;
+            label.Text = path == "" ? "Choose an output folder" : path;
+            ToolTipService.SetToolTip(label, label.Text);
+            reset.Visibility = folder == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+        Show(ImagePath, ImageReset, _imageFolder);
+        Show(VideoPath, VideoReset, _videoFolder);
+    }
+
+    private async void ShowSettings(object sender, RoutedEventArgs e)
+    {
+        if (_active == null && await Host.SettingsAsync()) RefreshPaths();
+    }
+
+    private void SetDestination(object sender, string? folder)
+    {
+        if (((FrameworkElement)sender).Tag is "Image") _imageFolder = folder;
+        else _videoFolder = folder;
+        RefreshPaths();
+    }
+
+    private void UseDefault(object sender, RoutedEventArgs e)
+    {
+        if (_active == null) SetDestination(sender, null);
+    }
+
+    private async void BrowseDestination(object sender, RoutedEventArgs e)
+    {
+        await RunAsync(async token =>
+        {
+            if (await Host.BrowseAsync() is not string path) return;
+            var folder = await Task.Run(() => OutputFolder.Validate(path), token);
+            token.ThrowIfCancellationRequested();
+            SetDestination(sender, folder);
+        });
+    }
+
+    private async void OpenSaved(object sender, RoutedEventArgs e)
+    {
+        if (_savedFolder == null) return;
+        try
+        {
+            if (await Windows.System.Launcher.LaunchFolderAsync(await StorageFolder.GetFolderFromPathAsync(_savedFolder))) return;
+        }
+        catch (Exception) { }
+        Status.Text = "Could not open the saved output folder. Check that it still exists.";
+    }
 
     private async void Resize(object sender, RoutedEventArgs e)
     {
         if (_source is not string path) return;
         await RunAsync(async token =>
         {
-            var picker = new FolderPicker();
-            Attach(picker);
-            picker.FileTypeFilter.Add("*");
-            var folder = await picker.PickSingleFolderAsync().AsTask(token);
-            if (folder is null) return;
-            string destination = folder.Path;
+            string selected = _imageFolder ?? Host.Destination;
+            bool useDefault = _imageFolder == null && Host.Preferences.Folder == "";
+            string destination = await Task.Run(() => OutputFolder.Validate(selected, useDefault), token);
             int scale = _scale;
             var kind = Model.SelectedIndex == 1 ? Enhancement.Fast : Enhancement.General;
             var format = Format.SelectedIndex == 0 ? OutputFormat.Png : OutputFormat.Jpeg;
@@ -228,6 +280,9 @@ public sealed partial class MainPage : Page
                 if (_active?.Token == token && !token.IsCancellationRequested) Status.Text = message;
             });
             var result = await Task.Run(() => ImageProcessor.UpscaleAsync(path, destination, scale, format, token, kind, progress), token);
+            _savedFolder = Path.GetDirectoryName(result.Path);
+            ToolTipService.SetToolTip(OpenFolder, _savedFolder);
+            OpenFolder.Visibility = Visibility.Visible;
             var recent = new Button { Content = $"{Path.GetFileName(result.Path)}   ·   {scale}×   ·   {result.Engine}",
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
             ToolTipService.SetToolTip(recent, result.Path);

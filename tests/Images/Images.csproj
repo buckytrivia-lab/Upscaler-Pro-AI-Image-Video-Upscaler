@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Upscaler Pro – AI Image &amp; Video Upscaler/Imaging/*.cs" />
+    <Compile Include="../../Upscaler Pro – AI Image &amp; Video Upscaler/OutputSettings.cs" />
     <PackageReference Include="System.Numerics.Tensors" Version="9.0.0" />
     <Reference Include="Microsoft.ML.OnnxRuntime" HintPath="$(NuGetPackageRoot)microsoft.windows.ai.machinelearning\2.5.103\lib\net8.0-windows10.0.17763.0\Microsoft.ML.OnnxRuntime.dll" />
     <None Include="$(NuGetPackageRoot)microsoft.windows.ai.machinelearning\2.5.103\runtimes\win-x64\native\*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

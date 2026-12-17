@@ -1,4 +1,5 @@
 using Windows.Graphics.Imaging;
+using Upscaler_Pro___AI_Image___Video_Upscaler;
 using Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 
 var dir = Directory.CreateTempSubdirectory("UpscalerTests-").FullName;
@@ -45,6 +46,27 @@ static async Task<byte[]> Read(string path)
 try
 {
     await Make(source,true);
+    var config = Path.Combine(Directory.CreateDirectory(Path.Combine(dir, "state")).FullName, "settings.json");
+    var store = new SettingsStore(config);
+    Check(store.Load() == new OutputSettings() && !store.Unreadable, "First launch");
+    Check(OutputFolder.Default().EndsWith(@"\Upscaled"), "Known Downloads path");
+    Check(OutputFolder.Validate(dir) == dir && Directory.GetFiles(dir).Length == 1, "Writable folder and probe cleanup");
+    await Expect<NotSupportedException>(() => Task.Run(() => OutputFolder.Validate(Path.Combine(dir, "missing"))));
+    await Expect<NotSupportedException>(() => Task.Run(() => OutputFolder.Validate("relative")));
+    var chosen = new OutputSettings(1, 2, dir);
+    store.Save(chosen);
+    Check(new SettingsStore(config).Load() == chosen, "Restart with custom settings");
+    store.Save(new());
+    Check(new SettingsStore(config).Load() == new OutputSettings(), "Reset saved");
+    foreach (string bad in new[] { "{", "{\"Version\":2}" })
+    {
+        File.WriteAllText(config, bad);
+        var invalidStore = new SettingsStore(config);
+        invalidStore.Load();
+        Check(invalidStore.Unreadable, "Reject incompatible settings");
+        await Expect<IOException>(() => Task.Run(() => invalidStore.Save(chosen)));
+        Check(File.ReadAllText(config) == bad, "Preserve rejected settings");
+    }
     await Make(jpeg,false);
     var original=File.ReadAllBytes(source);
     var info=await ImageProcessor.InspectAsync(source,default);
@@ -91,6 +113,20 @@ try
             File.Copy(Path.Combine(Path.GetDirectoryName(model.ModelPath)!,name),Path.Combine(version,name));
         var cache = Path.Combine(dir,"cache");
         var managed = QuickModel.Resolve(assets,cache,default,kind);
+        var imageFolder = Directory.CreateDirectory(Path.Combine(dir, "Image override")).FullName;
+        var videoFolder = Directory.CreateDirectory(Path.Combine(dir, "Video override")).FullName;
+        var defaults = new SettingsStore(Path.Combine(dir, "state", "defaults.json"));
+        defaults.Save(chosen);
+        var destination = OutputFolder.Validate(imageFolder);
+        Check(OutputFolder.Validate(videoFolder) != destination, "Independent writable destinations");
+        var firstExport = await ImageProcessor.ResizeAsync(source,destination,4,OutputFormat.Png,default,ai:managed);
+        var firstBytes = File.ReadAllBytes(firstExport.Path);
+        var nextExport = await ImageProcessor.ResizeAsync(source,destination,4,OutputFormat.Png,default,ai:managed);
+        Check(Path.GetDirectoryName(firstExport.Path) == imageFolder && Path.GetDirectoryName(nextExport.Path) == imageFolder
+            && firstExport.Path != nextExport.Path && File.ReadAllBytes(firstExport.Path).SequenceEqual(firstBytes),
+            "AI output respects destination and preserves existing file");
+        Check(defaults.Load() == chosen && !Directory.EnumerateFileSystemEntries(videoFolder).Any(),
+            "Export leaves global settings and video destination intact");
         var installed = File.GetLastWriteTimeUtc(managed.ModelPath);
         QuickModel.Resolve(assets,cache,default,kind);
         Check(installed == File.GetLastWriteTimeUtc(managed.ModelPath),"model cache reused");

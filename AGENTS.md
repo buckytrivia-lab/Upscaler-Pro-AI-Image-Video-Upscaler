@@ -1,6 +1,6 @@
 # Upscaler Pro operating rules
 
-Current phases A–E in ROADMAP.md supersede earlier product decisions. AI-only user-facing exports. No manual model setup, silent conventional fallback or unverified weights. Settings uses a gear plus text above Enhancement. Keep the M11 per-item X requirement.
+Follow ROADMAP.md and the approved UI contract in ARCHITECTURE.md. The latest two-workspace mockup supersedes the four M7A layouts. Image and Video each own a file list with Compare and rightmost X from the first functional row. Share one scheduler. Preserve persistent Settings, visible Save to and actual model names during development. AI-only exports, no manual model setup, silent conventional fallback or unverified weights.
 
 Read this file and WINDOWS_APP_STANDARDS.md at session start, including the upscaler appendix and autonomous correction rule. Read ROADMAP.md and relevant sections of ARCHITECTURE.md before work. Update actual progress, PERFORMANCE.md and MODEL_LICENSES.md as evidence changes.
 

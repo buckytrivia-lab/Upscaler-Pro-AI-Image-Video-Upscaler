@@ -246,8 +246,8 @@
                             <StackPanel Spacing="7">
                                 <TextBlock Text="Enhancement" Style="{StaticResource Label}"/>
                                 <ComboBox x:Name="Model" Header="AI model" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="ModelChanged">
-                                    <ComboBoxItem Content="General AI"/>
-                                    <ComboBoxItem Content="Fast"/>
+                                    <ComboBoxItem Content="General AI · QuickSRNetLarge"/>
+                                    <ComboBoxItem Content="Fast · QuickSRNetSmall"/>
                                 </ComboBox>
                                 <TextBlock x:Name="ModelHint" Text="Local AI for detailed photos and graphics." Style="{StaticResource Note}"/>
                                 <TextBlock Text="Scale"/>
@@ -266,10 +266,22 @@
                                     <ComboBoxItem Content="PNG"/><ComboBoxItem Content="JPEG (opaque only)"/>
                                 </ComboBox>
                                 <TextBlock x:Name="Resolution" FontWeight="SemiBold" Visibility="Collapsed"/>
+                                <TextBlock Text="Save to"/>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <Border Background="{ThemeResource ControlFillColorDefaultBrush}" CornerRadius="6" Padding="10,6">
+                                        <TextBlock x:Name="ImagePath" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    </Border>
+                                    <Button Grid.Column="1" Click="BrowseDestination" Tag="Image" AutomationProperties.Name="Browse image output folder" ToolTipService.ToolTip="Choose a folder for this workspace">
+                                        <FontIcon Glyph="&#xE8B7;" Foreground="{ThemeResource Orange}" FontSize="16"/>
+                                    </Button>
+                                </Grid>
+                                <HyperlinkButton x:Name="ImageReset" Visibility="Collapsed" Tag="Image" Click="UseDefault" Content="Use default folder"/>
+                                <TextBlock Text="Existing files will not be overwritten." Style="{StaticResource Note}"/>
                                 <TextBlock Text="8-bit sRGB · 96 DPI · Orientation applied. Source metadata and original color profiles omitted." Style="{StaticResource Note}" FontSize="12"/>
                             </StackPanel>
                         </Border>
-                        <Button x:Name="Export" HorizontalAlignment="Stretch" Content="Upscale image" ToolTipService.ToolTip="Choose an output folder and upscale" IsEnabled="False" Style="{StaticResource AccentButtonStyle}" Click="Resize"/>
+                        <Button x:Name="Export" HorizontalAlignment="Stretch" Content="Upscale image" ToolTipService.ToolTip="Upscale to the displayed folder" IsEnabled="False" Style="{StaticResource AccentButtonStyle}" Click="Resize"/>
+                        <Button x:Name="OpenFolder" Visibility="Collapsed" Content="Open output folder" HorizontalAlignment="Stretch" Click="OpenSaved"/>
                     </StackPanel>
                 </Grid>
                 <Grid x:Name="Video" ColumnDefinitions="*,340" RowDefinitions="Auto,Auto" ColumnSpacing="20" Visibility="Collapsed">
@@ -313,6 +325,16 @@
                             <StackPanel Spacing="12">
                                 <TextBlock Text="Output" Style="{StaticResource Label}"/>
                                 <ComboBox Header="Format" IsEnabled="False" PlaceholderText="Unavailable" HorizontalAlignment="Stretch"/>
+                                <TextBlock Text="Save to"/>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <Border Background="{ThemeResource ControlFillColorDefaultBrush}" CornerRadius="6" Padding="10,6">
+                                        <TextBlock x:Name="VideoPath" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    </Border>
+                                    <Button Grid.Column="1" Click="BrowseDestination" Tag="Video" AutomationProperties.Name="Browse video output folder" ToolTipService.ToolTip="Choose a folder for this workspace">
+                                        <FontIcon Glyph="&#xE8B7;" Foreground="{ThemeResource Orange}" FontSize="16"/>
+                                    </Button>
+                                </Grid>
+                                <HyperlinkButton x:Name="VideoReset" Visibility="Collapsed" Tag="Video" Click="UseDefault" Content="Use default folder"/>
                                 <ToggleSwitch Header="Use GPU acceleration" IsEnabled="False"/>
                             </StackPanel>
                         </Border>
