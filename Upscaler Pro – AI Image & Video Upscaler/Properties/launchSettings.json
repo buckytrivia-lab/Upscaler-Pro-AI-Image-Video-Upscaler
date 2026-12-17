@@ -1,0 +1,10 @@
+﻿{
+  "profiles": {
+    "Upscaler Pro – AI Image & Video Upscaler (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Upscaler Pro – AI Image & Video Upscaler (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
