@@ -29,3 +29,11 @@ Proceed in numerical order. Each milestone depends on the previous gate. Changes
 - M3 complete for feasibility. Tested two 4× models locally. QuickSRNetSmall selected for further validation only. No redistribution or production integration.
 
 - M4 implementation and automated gate complete 2026-12-17. Native pickers wired and compiled. 13 Release checks passed covering metadata, aspect, alpha, JPEG EXIF pixels, collision, source preservation, transparent JPEG refusal, cancellation and cleanup, missing destination, truncated header, high-depth and animation header guards and concurrent 4× exports. Final Visual Studio x64 Debug and Release builds each passed with 0 warnings and 0 errors. Manual packaged UI checks remain as listed in README. Stop before M5 pending authorization.
+
+## M4 activation repair checkpoint — 2026-12-17
+
+- Baseline 2c6c446 on feature/m5-m8-ai-image-video. Local tracking reflogs show the previous batch was pushed. The original 53a23d4 executable manifest included a raw ampersand. Registration succeeded (AppXDeploymentServer 400), then SideBySide 59 reported invalid XML on line 2 and AppModel-Runtime 207 reported 0x800736B1. Earlier builds and processor tests did not test activation.
+- Implementation complete. Changed only the internal native assembly name to UpscalerPro.app. MSIX identity, publisher and display names unchanged. Interrupted M5 processing and test edits removed. Shared checkpoint and startup rules added.
+- Compilation passed for Debug and Release x64, 0 warnings and errors. Corrected name present in both executables. All 13 automated image regression checks passed.
+- Deployment and activation verified for Debug x64 through Visual Studio Start Without Debugging (Package). Verified the corrected AppX executable and package window. Native file and destination pickers worked. Converted a JPEG (1280 × 1280) to PNG (2560 × 2560) and independently reopened the 5,281,086-byte file. Release UI activation and user acceptance pending.
+- Commit pending, remote synchronization pending. Suggested commit: Fix packaged startup XML and require runtime verification at milestone checkpoints. Keep this repair separate from the unattended M5–M8 batch.

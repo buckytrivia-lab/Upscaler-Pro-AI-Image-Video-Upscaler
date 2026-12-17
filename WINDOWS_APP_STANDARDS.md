@@ -70,3 +70,56 @@ This section applies exclusively to a separate upscaler project. It adds no depe
 ## Autonomous correction rule
 
 Within an approved milestone, independently fix minor syntax, XML, XAML, compilation and configuration errors and in-scope bugs. Preserve product scope, architecture, package identity, security and existing functionality. Verify the correction and document material findings. Routine fixes need no new approval. Stop for genuine blockers, security restrictions, destructive changes, significant architectural decisions or work outside authorization.
+
+## Mandatory Git checkpoints and remote synchronization
+
+- Verify repository, branch, remote, working tree and Git write permissions before development.
+- Never begin a new development batch while previous completed work remains uncommitted or unpushed, unless the user explicitly authorizes it.
+- Every completed milestone must have a Git checkpoint.
+- Prefer separate commits for each milestone with meaningful commit messages.
+- Push completed milestone commits to the correct remote branch.
+- Verify successful remote synchronization.
+- Never assume that a successful local build means the work is safely backed up.
+- Before committing, inspect staged changes for credentials, secrets, model weights, temporary files and generated build artifacts.
+- Never force-push or bypass security restrictions.
+
+### Unattended development
+
+Before authorizing multiple milestones without user supervision:
+
+- Establish a working Git commit and push workflow.
+- Verify whether the agent has the necessary Git permissions.
+- If Git writes are restricted, arrange manual checkpoints before unattended development begins.
+- Do not silently accumulate multiple uncommitted milestones.
+- Any exception must be explicitly approved by the user.
+
+### Milestone completion reporting
+
+Track these independently:
+
+- Implementation completed.
+- Build verification passed.
+- Automated tests passed.
+- Manual verification completed or pending.
+- Git commit created.
+- Remote push verified.
+
+A milestone must not be described as fully secured until its remote synchronization is verified.
+
+### Shared standards inheritance
+
+This rule is mandatory for all current and future Windows application projects.
+
+Every new project must inherit the latest approved WINDOWS_APP_STANDARDS.md, including lessons learned from previous projects.
+
+Do not modify previous repositories without explicit authorization.
+
+## Mandatory packaged startup verification
+
+- Successful compilation does not establish that an application is functional.
+- Packaged application deployment, activation and startup verification are mandatory milestone acceptance checks.
+- Test affected features end-to-end whenever applicable.
+- Verify application startup after changes to manifests, dependencies, runtime configuration or packaging.
+- Never report runtime verification as passed based solely on automated unit tests or successful builds.
+- Explicitly distinguish compilation, deployment, activation and functional verification.
+- Validate the native executable's embedded app.manifest separately from Package.appxmanifest. Check SideBySide and AppModel-Runtime events if registration succeeds but activation fails.
