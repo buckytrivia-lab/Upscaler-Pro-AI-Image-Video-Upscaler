@@ -82,7 +82,7 @@ public sealed partial class MainPage : Page
         Hint.Visibility = Visible(page.Video);
         Hint.Text = "Inspect video files. AI video processing is unavailable.";
         Add.Content = page.Video ? "＋ Add videos" : "＋ Add images";
-        Empty.Text = page.Video ? "Drop videos or folders here" : "Drop PNG or JPEG images or folders here · Maximum 128 × 128";
+        Empty.Text = page.Video ? "Drop videos or folders here" : "Drop PNG or JPEG images or folders here";
         Model.Visibility = Format.Visibility = Visible(!page.Video);
         VideoModel.Visibility = VideoFormat.Visibility = Visible(page.Video);
         OutputNote.Text = page.Video ? "Video export is unavailable." :
@@ -145,7 +145,7 @@ public sealed partial class MainPage : Page
         if (processing > 0) counts.Add($"{processing} processing");
         if (waiting > 0) counts.Add($"{waiting} queued");
         if (failed > 0) counts.Add($"{failed} failed");
-        if (unsupported > 0) counts.Add(page.Video ? $"{unsupported} unavailable" : $"{unsupported} too large (max 128 × 128)");
+        if (unsupported > 0) counts.Add(page.Video ? $"{unsupported} unavailable" : $"{unsupported} exceed buffer capacity · reduce scale");
         Summary.Text = string.Join("  ·  ", counts);
         Empty.Visibility = Visible(items.Count == 0);
         UpdateHeadings();
@@ -184,6 +184,7 @@ public sealed partial class MainPage : Page
             job.Scale = page.Scale;
             job.Update(job.State, job.Label);
         }
+        Refresh();
     }
 
     private async void Settings(object sender, RoutedEventArgs e)
@@ -312,7 +313,7 @@ public sealed partial class MainPage : Page
                 if (++added % 24 == 0) { Refresh(); await Task.Yield(); }
             }
             await producer;
-            target.Message = $"{added} added · {skipped} duplicate, unsupported or unreadable entries skipped.";
+            target.Message = skipped == 0 ? "" : $"{added} added · {skipped} duplicate, unsupported or unreadable entries skipped. Check file format and access.";
         }
         catch (OperationCanceledException) { target.Message = $"Import stopped · {added} added."; }
         catch (Exception) { target.Message = "Some files could not be read."; }
@@ -382,8 +383,8 @@ public sealed partial class MainPage : Page
     private void Retry(object sender, RoutedEventArgs e)
     {
         var job = Item(sender);
-        job.Scale = images.Scale;
         job.Update(JobState.Waiting, "Queued for retry");
+        job.Scale = images.Scale;
         Refresh();
     }
 
@@ -395,9 +396,11 @@ public sealed partial class MainPage : Page
 
     private async void Process(object sender, RoutedEventArgs e)
     {
-        if (page.Video || closing) return;
+        if (page.Video || closing || scheduler.Busy) return;
         var batch = images.Items.Where(j => j.State == JobState.Waiting).ToArray();
-        await scheduler.RunAsync(batch, j => j.State == JobState.Waiting, Execute, Refresh);
+        images.Message = "";
+        try { await scheduler.RunAsync(batch, j => j.State == JobState.Waiting, Execute, Refresh); }
+        finally { await ImageProcessor.EndBatchAsync(); }
     }
 
     private async Task Execute(MediaJob job, CancellationToken token)
@@ -407,8 +410,19 @@ public sealed partial class MainPage : Page
             images.Folder ?? host.Destination, images.Folder == null && host.Preferences.Folder == "");
         job.Snapshot = settings;
         job.Scale = settings.Scale;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        job.TilePercent = 0;
         job.Update(JobState.Processing, "Preparing AI…");
         Refresh();
+        long lastUpdate = -100;
+        var tiles = new Progress<TileProgress>(p =>
+        {
+            if (job.State != JobState.Processing || token.IsCancellationRequested) return;
+            if (p.Completed > 0 && p.Completed < p.Total && clock.ElapsedMilliseconds - lastUpdate < 100) return;
+            lastUpdate = clock.ElapsedMilliseconds;
+            job.TilePercent = 100d * p.Completed / p.Total;
+            job.Update(JobState.Processing, $"{p.Provider} · {p.Completed}/{p.Total} tiles · {clock.Elapsed.TotalSeconds:F1}s");
+        });
         var progress = new Progress<string>(stage =>
         {
             if (job.State == JobState.Processing && !token.IsCancellationRequested)
@@ -420,10 +434,11 @@ public sealed partial class MainPage : Page
             {
                 job.VerifySource();
                 var folder = OutputFolder.Validate(settings.Folder, settings.DefaultFolder);
-                return ImageProcessor.UpscaleAsync(job.Source, folder, settings.Scale, settings.Format, token, settings.Model, progress);
+                return ImageProcessor.UpscaleAsync(job.Source, folder, settings.Scale, settings.Format, token, settings.Model, progress, tiles);
             }, token);
             job.OutputRevision = File.GetLastWriteTimeUtc(job.Saved).Ticks;
-            job.Update(JobState.Completed, "✓ Completed · " + job.Result.Engine);
+            job.Elapsed = $"{clock.Elapsed.TotalSeconds:F1}s";
+            job.Update(JobState.Completed, $"{job.Elapsed} · {job.Result.Engine}");
         }
         catch (OperationCanceledException) { Forget(images, job); images.Message = "Job cancelled."; }
         catch (Exception ex)

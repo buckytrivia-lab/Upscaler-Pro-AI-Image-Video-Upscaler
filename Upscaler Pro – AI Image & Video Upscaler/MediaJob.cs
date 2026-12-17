@@ -23,7 +23,21 @@ public sealed partial class MediaJob : INotifyPropertyChanged
     internal JobSettings? Snapshot { get; set; }
     internal ImageResult? Result { get; set; }
     internal long OutputRevision { get; set; }
-    internal int Scale { get; set; }
+    private int scale;
+    internal int Scale
+    {
+        get => scale;
+        set
+        {
+            scale = value;
+            if (duration != null || State is not (JobState.Waiting or JobState.Unsupported)) return;
+            if (!ImageProcessor.FitsBuffers(Width, Height, value))
+                Update(JobState.Unsupported, "Output exceeds buffer capacity. Choose a smaller scale.");
+            else if (State == JobState.Unsupported) Update(JobState.Waiting, "Queued");
+        }
+    }
+    public double TilePercent { get; internal set; }
+    public string Elapsed { get; internal set; } = "";
     public string Label { get; private set; }
     public bool Ready => State == JobState.Completed;
     public string Badge => State switch
@@ -42,10 +56,10 @@ public sealed partial class MediaJob : INotifyPropertyChanged
     public string FileSize => Bytes >= 1048576 ? $"{Bytes / 1048576d:N2} MB" : $"{Bytes / 1024d:N1} KB";
     public string Resolution => $"{Width} × {Height}";
     public string UpscaleResolution => Result is { } result ? $"{result.Width} × {result.Height}"
-        : duration != null || Width > 128 || Height > 128 ? "—" : $"{Width * Scale} × {Height * Scale}";
+        : duration != null || State == JobState.Unsupported ? "—" : $"{Width * Scale} × {Height * Scale}";
     public string Duration => duration ?? "";
     public Visibility ShowDuration => duration == null ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility ShowDetails => State is JobState.Failed or JobState.Processing
+    public Visibility ShowDetails => State is JobState.Failed or JobState.Processing or JobState.Completed
         ? Visibility.Visible : Visibility.Collapsed;
 
     internal MediaJob(FileInfo file, uint width, uint height, string? videoDuration)
@@ -57,10 +71,10 @@ public sealed partial class MediaJob : INotifyPropertyChanged
         Height = height;
         duration = videoDuration;
         Label = "Queued";
-        if (duration != null || width > 128 || height > 128)
+        if (duration != null)
         {
             State = JobState.Unsupported;
-            Label = duration != null ? "Video processing unavailable" : "Current AI input limit is 128 × 128 pixels.";
+            Label = "Video processing unavailable";
         }
     }
 

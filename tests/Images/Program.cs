@@ -2,6 +2,11 @@ using Windows.Graphics.Imaging;
 using Upscaler_Pro___AI_Image___Video_Upscaler;
 using Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 
+if (args.FirstOrDefault() == "--bench")
+{
+    await TileBench.Run(args[1], args[2], args[3]);
+    return;
+}
 var dir = Directory.CreateTempSubdirectory("UpscalerTests-").FullName;
 var source = Path.Combine(dir, "A & B.png");
 var jpeg = Path.Combine(dir, "portrait.jpg");
@@ -185,7 +190,7 @@ try
                     File.Copy(real.Path,samplePath,false);
                 continue;
             }
-            await Expect<NotSupportedException>(()=>ImageProcessor.ResizeAsync(photo,dir,4,OutputFormat.Png,default,ai:model));
+            await TileChecks.VerifyAsync(photo,dir,model,Check);
             async Task<string> Sample(uint side)
             {
                 var path = Path.Combine(dir,$"{Guid.NewGuid():N}.png");
@@ -228,7 +233,7 @@ try
         }
     }
 }
-finally { Directory.Delete(dir,true); }
+finally { await ImageProcessor.EndBatchAsync(); Directory.Delete(dir,true); }
 
 sealed class CancelAtEncode(CancellationTokenSource source) : IProgress<string>
 {

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using System;
@@ -86,99 +87,206 @@ internal static class QuickModel
 
     internal static DenseTensor<float> Prepare(byte[] bgra, int width, int height)
     {
-        if (width is < 1 or > Input || height is < 1 or > Input || bgra.Length != width * height * 4)
-            throw new InvalidDataException();
-        var rgb = new DenseTensor<float>([1, 3, Input, Input]);
-        var span = rgb.Buffer.Span;
-        for (int y = 0; y < Input; y++)
-        for (int x = 0; x < Input; x++)
-        {
-            int src = 4 * (Math.Min(y, height - 1) * width + Math.Min(x, width - 1));
-            for (int c = 0; c < 3; c++)
-                span[c * Input * Input + y * Input + x] = bgra[src + 2 - c] / 255f;
-        }
-        return rgb;
+        var input = new DenseTensor<float>([1, 3, Input, Input]);
+        Fill(bgra, width, height, 0, 0, input.Buffer.Span);
+        return input;
     }
 
-    internal static (byte[] Pixels, string Engine) Run(AiOptions config, byte[] original, int width,
-        int height, CancellationToken token, IProgress<string>? progress)
+    private static void Fill(byte[] bgra, int width, int height, int left, int top, Span<float> rgb)
     {
-        token.ThrowIfCancellationRequested();
-        var spec = Get(config.Kind);
-        progress?.Report("Checking local AI");
-        using var graph = Verified(config.ModelPath, spec.GraphBytes, spec.Graph);
-        using var data = Verified(Path.Combine(Path.GetDirectoryName(graph.Name)!, spec.Stem + ".data"), spec.DataBytes, spec.Data);
-        var input = Prepare(original, width, height);
-        if (config.PreferDirectML)
+        const int plane = Input * Input;
+        for (int y = 0; y < Input; y++)
         {
-            try { return (Infer(true), spec.Name + " · DirectML"); }
-            catch (Exception ex) when (ex is OnnxRuntimeException or EntryPointNotFoundException or OutOfMemoryException)
+            int row = Math.Min(top + y, height - 1) * width;
+            for (int x = 0; x < Input; x++)
             {
-                token.ThrowIfCancellationRequested();
-                progress?.Report("DirectML failed. Retrying on CPU");
+                int src = 4 * (row + Math.Min(left + x, width - 1));
+                int i = y * Input + x;
+                rgb[i] = bgra[src + 2] / 255f;
+                rgb[i + plane] = bgra[src + 1] / 255f;
+                rgb[i + plane * 2] = bgra[src] / 255f;
             }
         }
-        return (Infer(false), spec.Name + (config.PreferDirectML ? " · CPU fallback" : " · CPU"));
+    }
 
-        byte[] Infer(bool gpu)
+    internal readonly record struct Segment(int Origin, int Start, int End);
+
+    // Anchor the outermost tiles at the true image edges. Split each overlap at its
+    // midpoint, so every interior output uses real context on both sides.
+    internal static Segment[] Plan(int length, int halo)
+    {
+        int stride = Input - 2 * halo;
+        int steps = Math.Max(0, (length - Input + stride - 1) / stride);
+        var result = new Segment[steps + 1];
+        int start = 0, origin = 0;
+        for (int i = 0; i <= steps; i++)
         {
-            token.ThrowIfCancellationRequested();
-            using var options = new SessionOptions
-            {
-                EnableMemoryPattern = false,
-                ExecutionMode = ExecutionMode.ORT_SEQUENTIAL
-            };
+            int next = i == steps ? origin : (int)((long)(length - Input) * (i + 1) / steps);
+            int end = i == steps ? length : (origin + Input + next) / 2;
+            result[i] = new(origin, start, end);
+            origin = next;
+            start = end;
+        }
+        return result;
+    }
+
+    internal static int Halo(Enhancement kind) => kind == Enhancement.General ? 16 : 8;
+
+    // Access is serialized by ImageProcessor.Gate. Retain only one graph and one
+    // pair of fixed-shape buffers, including when changing providers or models.
+    private sealed class Runner : IDisposable
+    {
+        internal readonly AiOptions Config;
+        internal readonly bool Gpu;
+        internal readonly float[] InputData = new float[3 * Input * Input];
+        internal readonly float[] OutputData = new float[3 * Output * Output];
+        private readonly InferenceSession session;
+        private readonly OrtValue[] input = new OrtValue[1], output = new OrtValue[1];
+        private static readonly string[] InputNames = ["image"], OutputNames = ["upscaled_image"];
+
+        internal Runner(AiOptions config, bool gpu)
+        {
+            Config = config;
+            Gpu = gpu;
+            var spec = Get(config.Kind);
+            using var graph = Verified(config.ModelPath, spec.GraphBytes, spec.Graph);
+            using var data = Verified(Path.Combine(Path.GetDirectoryName(graph.Name)!, spec.Stem + ".data"), spec.DataBytes, spec.Data);
+            using var options = new SessionOptions { EnableMemoryPattern = false, ExecutionMode = ExecutionMode.ORT_SEQUENTIAL };
             if (gpu)
             {
                 options.AppendExecutionProvider_DML(0);
                 options.AddSessionConfigEntry("session.disable_cpu_ep_fallback", "1");
             }
-            using var session = new InferenceSession(graph.Name, options);
-            Validate(session.InputMetadata.Single(), "image", Input);
-            Validate(session.OutputMetadata.Single(), "upscaled_image", Output);
-            progress?.Report(gpu ? "Running 4× inference on DirectML" : "Running 4× inference on CPU");
-            token.ThrowIfCancellationRequested();
-            using var run = new RunOptions();
-            using var registration = token.Register(() => run.Terminate = true);
+            session = new InferenceSession(graph.Name, options);
             try
             {
-                using var outputs = session.Run(new[] { NamedOnnxValue.CreateFromTensor("image", input) },
-                    new[] { "upscaled_image" }, run);
+                Validate(session.InputMetadata.Single(), InputNames[0], Input);
+                Validate(session.OutputMetadata.Single(), OutputNames[0], Output);
+                input[0] = OrtValue.CreateTensorValueFromMemory(InputData, [1, 3, Input, Input]);
+                output[0] = OrtValue.CreateTensorValueFromMemory(OutputData, [1, 3, Output, Output]);
+            }
+            catch { Dispose(); throw; }
+        }
+
+        internal void Infer(RunOptions run) => session.Run(run, InputNames, input, OutputNames, output);
+
+        public void Dispose()
+        {
+            input[0]?.Dispose();
+            output[0]?.Dispose();
+            session.Dispose();
+        }
+
+        private static void Validate(System.Collections.Generic.KeyValuePair<string, NodeMetadata> node, string name, int size)
+        {
+            if (node.Key != name || node.Value.ElementType != typeof(float) ||
+                !node.Value.Dimensions.SequenceEqual(new[] { 1, 3, size, size }))
+                throw new InvalidDataException("Unexpected model tensor.");
+        }
+    }
+
+    private static Runner? cached;
+    internal static void Release()
+    {
+        cached?.Dispose();
+        cached = null;
+    }
+
+    internal static (byte[] Pixels, string Engine, InferenceStats Stats) Run(AiOptions config, byte[] original,
+        int width, int height, int scale, CancellationToken token, IProgress<string>? progress,
+        IProgress<TileProgress>? tiles, int? testHalo = null)
+    {
+        token.ThrowIfCancellationRequested();
+        int halo = testHalo ?? Halo(config.Kind);
+        var columns = Plan(width, halo);
+        var rows = Plan(height, halo);
+        int total = checked(columns.Length * rows.Length);
+        var result = GC.AllocateUninitializedArray<byte>(checked(width * height * scale * scale * 4));
+        bool gpu = cached?.Config == config ? cached.Gpu : config.PreferDirectML;
+        while (true)
+        {
+            try
+            {
+                var timer = Stopwatch.StartNew();
+                bool reused = cached?.Config == config && cached.Gpu == gpu;
+                if (!reused)
+                {
+                    Release();
+                    cached = new Runner(config, gpu);
+                }
+                var runner = cached!;
+                double init = reused ? 0 : timer.Elapsed.TotalMilliseconds;
+                string provider = gpu ? "DirectML" : config.PreferDirectML ? "CPU fallback" : "CPU";
+                progress?.Report("Running 4× inference on " + provider);
                 token.ThrowIfCancellationRequested();
-                var values = outputs.Single().AsTensor<float>();
-                if (values is not DenseTensor<float> dense || dense.Length != 3 * Output * Output)
-                    throw new InvalidDataException();
-                var result = new byte[width * height * Scale * Scale * 4];
-                var rgb = dense.Buffer.Span;
-                for (int y = 0; y < height * Scale; y++)
+                using var run = new RunOptions();
+                using var registration = token.Register(() => run.Terminate = true);
+                int done = 0;
+                long ticks = 0;
+                foreach (var row in rows)
+                foreach (var col in columns)
                 {
                     token.ThrowIfCancellationRequested();
-                    for (int x = 0; x < width * Scale; x++)
-                    {
-                        int dest = 4 * (y * width * Scale + x);
-                        for (int c = 0; c < 3; c++)
-                        {
-                            float sample = rgb[c * Output * Output + y * Output + x];
-                            if (!float.IsFinite(sample)) throw new InvalidDataException();
-                            result[dest + 2 - c] = (byte)MathF.Round(Math.Clamp(sample, 0, 1) * 255);
-                        }
-                        // Alpha is coverage, never a model input. Replicate it exactly.
-                        result[dest + 3] = original[4 * (y / Scale * width + x / Scale) + 3];
-                    }
+                    Fill(original, width, height, col.Origin, row.Origin, runner.InputData);
+                    long start = Stopwatch.GetTimestamp();
+                    runner.Infer(run);
+                    ticks += Stopwatch.GetTimestamp() - start;
+                    token.ThrowIfCancellationRequested();
+                    CopyCore(original, width, result, scale, runner.OutputData, col, row);
+                    tiles?.Report(new(++done, total, provider));
                 }
-                return result;
+                token.ThrowIfCancellationRequested();
+                return (result, Get(config.Kind).Name + " · " + provider,
+                    new(total, halo, reused, init, 1000d * ticks / Stopwatch.Frequency, provider));
             }
-            catch (OnnxRuntimeException) when (token.IsCancellationRequested)
+            catch (Exception ex) when (ex is OnnxRuntimeException or EntryPointNotFoundException or OutOfMemoryException)
             {
-                throw new OperationCanceledException(token);
+                Release();
+                token.ThrowIfCancellationRequested();
+                if (!gpu) throw;
+                // Recompute the entire frame to avoid mixing providers across a seam.
+                gpu = false;
+                tiles?.Report(new(0, total, "CPU fallback"));
+                progress?.Report("DirectML failed. Retrying on CPU");
             }
         }
     }
 
-    private static void Validate(System.Collections.Generic.KeyValuePair<string, NodeMetadata> node, string name, int size)
+    private static int Sample(float value)
     {
-        if (node.Key != name || node.Value.ElementType != typeof(float) ||
-            !node.Value.Dimensions.SequenceEqual(new[] { 1, 3, size, size }))
-            throw new InvalidDataException("Unexpected model tensor.");
+        if (!float.IsFinite(value)) throw new InvalidDataException("Invalid AI output.");
+        return (int)MathF.Round(Math.Clamp(value, 0, 1) * 255);
+    }
+
+    // Integrate the same quantized native 4× pixels as the original area filter.
+    // Each requested output pixel intersects at most two samples per axis.
+    private static void CopyCore(byte[] source, int width, byte[] dest, int scale, float[] rgb, Segment col, Segment row)
+    {
+        for (int y = row.Start * scale; y < row.End * scale; y++)
+        {
+            int sy = y * 4 / scale - row.Origin * 4;
+            int wy = (y * 4 + 3) % scale + 1;
+            for (int x = col.Start * scale; x < col.End * scale; x++)
+            {
+                int index = sy * Output + x * 4 / scale - col.Origin * 4;
+                int dst = 4 * (y * width * scale + x);
+                int wx = (x * 4 + 3) % scale + 1;
+                for (int c = 0; c < 3; c++, index += Output * Output)
+                {
+                    int value = Sample(rgb[index]);
+                    if (scale != 4)
+                    {
+                        int top = value * (4 - wx) + Sample(rgb[index + 1]) * wx;
+                        int bottom = Sample(rgb[index + Output]) * (4 - wx) + Sample(rgb[index + Output + 1]) * wx;
+                        value = (top * (4 - wy) + bottom * wy + 8) / 16;
+                    }
+                    dest[dst + 2 - c] = (byte)value;
+                }
+                dest[dst + 3] = source[4 * (y / scale * width + x / scale) + 3];
+            }
+        }
     }
 }
+
+public readonly record struct TileProgress(int Completed, int Total, string Provider);
+public sealed record InferenceStats(int Tiles, int Halo, bool Reused, double SetupMs, double InferenceMs, string Provider);

@@ -157,7 +157,7 @@
                                         <TextBlock Text="{x:Bind Duration}" Visibility="{x:Bind ShowDuration}" Style="{StaticResource Note}" FontSize="12"/>
                                         <StackPanel Orientation="Vertical">
                                             <TextBlock Text="{x:Bind Label, Mode=OneWay}" Visibility="{x:Bind ShowDetails, Mode=OneWay}" Style="{StaticResource Note}" FontSize="12" MaxLines="3" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Label, Mode=OneWay}"/>
-                                            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind Running, Mode=OneWay}" Foreground="{ThemeResource Orange}"/>
+                                            <ProgressBar Value="{x:Bind TilePercent, Mode=OneWay}" AutomationProperties.Name="AI tiles completed" Visibility="{x:Bind Running, Mode=OneWay}" Foreground="{ThemeResource Orange}"/>
                                             <HyperlinkButton Content="Retry" Click="Retry" Visibility="{x:Bind Failed, Mode=OneWay}" Padding="0"/>
                                             <HyperlinkButton Content="Open output folder" Click="OpenOutput" Visibility="{x:Bind Finished, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Saved, Mode=OneWay}" Padding="0"/>
                                         </StackPanel>

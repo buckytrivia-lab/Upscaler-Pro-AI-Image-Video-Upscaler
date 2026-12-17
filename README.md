@@ -3,9 +3,11 @@
 **Two workspaces.** Image upscaler opens first. Add one or more PNG or JPEG files, drop files or folders, or use Add folder. Enable Include subfolders before importing nested files. Video upscaler has an independent inspection list. Video processing and comparison remain unavailable.
 
 Upscale images starts a sequential batch of queued items. Changes affect jobs that have yet to start. Pause after current leaves remaining jobs queued. Retry requeues a failed file. X cancels an active job or removes an inactive entry. Clear all keeps the active job. Neither deletes media. Compare opens the saved result and source in a resizable Slider or Side-by-side window. Drag to pan, use the wheel to zoom and press Escape to exit fullscreen.
-Settings above Enhancement saves System, Light or Dark appearance and a shared output folder. Clear the path to use the Windows Downloads folder under Upscaled. Save commits changes, including Reset to defaults. Cancel discards previews. Each workspace can override Save to until restart or Use default folder. Tiling is pending.
+Settings above Enhancement saves System, Light or Dark appearance and a shared output folder. Clear the path to use the Windows Downloads folder under Upscaled. Save commits changes, including Reset to defaults. Cancel discards previews. Each workspace can override Save to until restart or Use default folder.
 
-Images up to 128 × 128 use General AI (QuickSRNetLarge) by default or Fast (QuickSRNetSmall). Both models ship with the app and run offline. The app verifies the assets automatically and uses DirectML with CPU inference fallback. Every export runs native 4× AI inference, then reduces the result for 2× or 3× output. AI-generated details may differ from the original.
+Images use General AI (QuickSRNetLarge) by default or Fast (QuickSRNetSmall). Both models ship with the app and run offline. The app verifies the assets automatically and uses DirectML with CPU inference fallback. Every export runs native 4× AI inference, then reduces the result for 2× or 3× output. AI-generated details may differ from the original.
+
+Phase C processes images at source resolution in overlapping tiles. Both models exported 640 × 480, 720p and 1080p at 2×, 3× and 4× on CPU and DirectML. DirectML also passed 1440p and 4K inputs at 2×. Larger outputs depend on memory, encoder and disk capacity. Full input and final image buffers must fit in memory. Tile progress covers inference only. Encoding and validation follow. See PERFORMANCE.md for measured timings.
 
 Run the model regression with `dotnet run --project tests/Images -c Release -- "<path to quicksrnetlarge.onnx or quicksrnetsmall.onnx>" "<photo larger than 128 pixels>"` after restoring the solution. See PERFORMANCE.md for test sources.
 

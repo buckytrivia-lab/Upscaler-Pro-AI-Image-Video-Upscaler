@@ -83,3 +83,70 @@ Reproduce via experiments/Runtime Release with arguments: quality, official Gene
 ## Two-workspace regression — 2026-12-17
 
 55 checks passed in the Release image harness with the bundled QuickSRNetLarge graph and an oversized Neptune fixture. Packaged Debug imported three copies of the 128 × 128 compressed astronaut JPEG including a nested file. All three completed on DirectML at 512 × 512. Packaged Release cancelled the first of two jobs and completed the next on DirectML. The repeated sample output had a distinct collision suffix and matched the earlier PNG SHA-256 0EA221B50B0AEE2FC8764B83CF105FA86567FD5872861354C860E947DE7E4137. All three input copies retained the source checksum. No new timing or memory benchmark. Stage activity and settled-job counts are distinct from percentage of compute work.
+
+## Phase C — 2026-12-18
+
+Ryzen 5 4600H, GTX 1650, 16 GB. Release image harness, single observations in execution order. Fixtures are resized center crops of the scikit-image astronaut photograph prepared before timing. These measure workload size, not native high-resolution detail. PNG input and output. Total includes decode, session work, inference, assembly, encode, full validation and publication. Excludes UI, folder selection and model installation. Run measures synchronous ONNX Run calls including output transfer. General is QuickSRNetLarge with 16 px minimum halo. Fast is QuickSRNetSmall with 8 px. Both accept only 128² input and return 512². Larger tensor benchmarks would require different graphs.
+
+Setup 0 means session reuse. First call for each provider/model group initializes the session. CPU 3×/4× ran separately after the first matrix. RAM is sampled process working set at 40 ms intervals. GPU is sampled device-wide used memory from nvidia-smi every 200 ms, including other programs, even on CPU rows. Samples can miss peaks or include previous allocations. No per-process VRAM claim.
+
+Reproduce with dotnet run --project tests/Images -c Release -- --bench followed by the app Assets directory, astronaut PNG and a fresh output directory. Repeat with UPSCALER_CPU_EXTRA=1 for CPU 3×/4×. Requires nvidia-smi for this benchmark only.
+
+| Model | Provider | Source | Scale | Output | Tiles | Setup ms | Run ms | Total ms | RAM MiB | Device MiB | PNG bytes |
+|---|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| General | DirectML | 128×128 | 2 | 256×256 | 1 | 1113.6 | 17.0 | 1177.8 | 323 | 1715 | 146400 |
+| General | DirectML | 128×128 | 3 | 384×384 | 1 | 0.0 | 7.7 | 41.3 | 325 | 1715 | 292859 |
+| General | DirectML | 128×128 | 4 | 512×512 | 1 | 0.0 | 7.5 | 67.6 | 328 | 1758 | 482154 |
+| General | DirectML | 640×480 | 2 | 1280×960 | 35 | 0.0 | 251.6 | 523.1 | 343 | 1758 | 1920734 |
+| General | DirectML | 640×480 | 3 | 1920×1440 | 35 | 0.0 | 228.6 | 682.5 | 358 | 1758 | 3682448 |
+| General | DirectML | 640×480 | 4 | 2560×1920 | 35 | 0.0 | 230.7 | 858.5 | 391 | 1758 | 5826036 |
+| General | DirectML | 1280×720 | 2 | 2560×1440 | 104 | 0.0 | 670.0 | 1229.7 | 408 | 1758 | 4209523 |
+| General | DirectML | 1280×720 | 3 | 3840×2160 | 104 | 0.0 | 673.9 | 1759.6 | 431 | 1758 | 8045896 |
+| General | DirectML | 1280×720 | 4 | 5120×2880 | 104 | 0.0 | 670.3 | 2184.6 | 482 | 1758 | 12917115 |
+| General | DirectML | 1920×1080 | 2 | 3840×2160 | 220 | 0.0 | 1413.2 | 2461.9 | 493 | 1758 | 6537767 |
+| General | DirectML | 1920×1080 | 3 | 5760×3240 | 220 | 0.0 | 1426.7 | 3521.0 | 559 | 1758 | 12776579 |
+| General | DirectML | 1920×1080 | 4 | 7680×4320 | 220 | 0.0 | 1418.9 | 4327.2 | 597 | 1758 | 20379773 |
+| General | DirectML | 2560×1440 | 2 | 5120×2880 | 405 | 0.0 | 2778.0 | 4475.4 | 501 | 1758 | 8539898 |
+| General | DirectML | 3840×2160 | 2 | 7680×4320 | 920 | 0.0 | 5913.9 | 9293.5 | 647 | 1758 | 11970410 |
+| General | CPU | 128×128 | 2 | 256×256 | 1 | 17.8 | 43.5 | 77.3 | 300 | 1758 | 146406 |
+| General | CPU | 640×480 | 2 | 1280×960 | 35 | 0.0 | 1526.1 | 1729.1 | 316 | 1758 | 1920725 |
+| General | CPU | 1280×720 | 2 | 2560×1440 | 104 | 0.0 | 4471.2 | 4988.6 | 316 | 1702 | 4209498 |
+| General | CPU | 1920×1080 | 2 | 3840×2160 | 220 | 0.0 | 9346.2 | 10341.7 | 229 | 1702 | 6537774 |
+| Fast | DirectML | 128×128 | 2 | 256×256 | 1 | 434.1 | 5.0 | 454.5 | 397 | 1715 | 146939 |
+| Fast | DirectML | 128×128 | 3 | 384×384 | 1 | 0.0 | 2.3 | 32.3 | 404 | 1715 | 292462 |
+| Fast | DirectML | 128×128 | 4 | 512×512 | 1 | 0.0 | 2.2 | 44.4 | 406 | 1746 | 475693 |
+| Fast | DirectML | 640×480 | 2 | 1280×960 | 30 | 0.0 | 64.7 | 276.2 | 416 | 1746 | 1908866 |
+| Fast | DirectML | 640×480 | 3 | 1920×1440 | 30 | 0.0 | 64.9 | 457.8 | 403 | 1746 | 3630651 |
+| Fast | DirectML | 640×480 | 4 | 2560×1920 | 30 | 0.0 | 67.5 | 665.3 | 426 | 1746 | 5685919 |
+| Fast | DirectML | 1280×720 | 2 | 2560×1440 | 84 | 0.0 | 184.5 | 695.8 | 402 | 1746 | 4303525 |
+| Fast | DirectML | 1280×720 | 3 | 3840×2160 | 84 | 0.0 | 212.0 | 1379.5 | 437 | 1746 | 8025752 |
+| Fast | DirectML | 1280×720 | 4 | 5120×2880 | 84 | 0.0 | 296.0 | 1846.3 | 509 | 1746 | 12478618 |
+| Fast | DirectML | 1920×1080 | 2 | 3840×2160 | 170 | 0.0 | 434.2 | 1476.9 | 457 | 1746 | 7493567 |
+| Fast | DirectML | 1920×1080 | 3 | 5760×3240 | 170 | 0.0 | 434.2 | 2557.0 | 548 | 1746 | 13837062 |
+| Fast | DirectML | 1920×1080 | 4 | 7680×4320 | 170 | 0.0 | 637.4 | 3737.4 | 695 | 1746 | 21434276 |
+| Fast | DirectML | 2560×1440 | 2 | 5120×2880 | 299 | 0.0 | 785.6 | 2463.9 | 461 | 1746 | 10408678 |
+| Fast | DirectML | 3840×2160 | 2 | 7680×4320 | 700 | 0.0 | 1740.3 | 4990.3 | 618 | 1746 | 14426830 |
+| Fast | CPU | 128×128 | 2 | 256×256 | 1 | 4.0 | 8.3 | 28.2 | 618 | 1746 | 146939 |
+| Fast | CPU | 640×480 | 2 | 1280×960 | 30 | 0.0 | 184.2 | 390.5 | 618 | 1746 | 1908880 |
+| Fast | CPU | 1280×720 | 2 | 2560×1440 | 84 | 0.0 | 520.8 | 1046.5 | 366 | 1702 | 4303510 |
+| Fast | CPU | 1920×1080 | 2 | 3840×2160 | 170 | 0.0 | 1047.1 | 2084.5 | 246 | 1702 | 7493598 |
+| General | CPU | 128×128 | 3 | 384×384 | 1 | 100.3 | 50.4 | 350.4 | 81 | 1707 | 292845 |
+| General | CPU | 128×128 | 4 | 512×512 | 1 | 0.0 | 45.3 | 94.7 | 82 | 1707 | 482143 |
+| General | CPU | 640×480 | 3 | 1920×1440 | 35 | 0.0 | 1593.3 | 2053.6 | 112 | 1707 | 3682446 |
+| General | CPU | 640×480 | 4 | 2560×1920 | 35 | 0.0 | 1616.3 | 2254.9 | 131 | 1685 | 5825996 |
+| General | CPU | 1280×720 | 3 | 3840×2160 | 104 | 0.0 | 4890.1 | 6109.3 | 158 | 1695 | 8045889 |
+| General | CPU | 1280×720 | 4 | 5120×2880 | 104 | 0.0 | 5369.5 | 6985.2 | 245 | 1680 | 12917187 |
+| General | CPU | 1920×1080 | 3 | 5760×3240 | 220 | 0.0 | 10033.8 | 12265.8 | 330 | 1692 | 12776610 |
+| General | CPU | 1920×1080 | 4 | 7680×4320 | 220 | 0.0 | 10523.2 | 13574.3 | 431 | 1718 | 20379814 |
+| Fast | CPU | 128×128 | 3 | 384×384 | 1 | 5.8 | 8.7 | 51.5 | 352 | 1627 | 292458 |
+| Fast | CPU | 128×128 | 4 | 512×512 | 1 | 0.0 | 7.8 | 54.1 | 352 | 1627 | 475693 |
+| Fast | CPU | 640×480 | 3 | 1920×1440 | 30 | 0.0 | 187.0 | 616.1 | 376 | 1627 | 3630648 |
+| Fast | CPU | 640×480 | 4 | 2560×1920 | 30 | 0.0 | 179.6 | 798.4 | 274 | 1644 | 5685928 |
+| Fast | CPU | 1280×720 | 3 | 3840×2160 | 84 | 0.0 | 597.7 | 1765.9 | 173 | 1644 | 8025739 |
+| Fast | CPU | 1280×720 | 4 | 5120×2880 | 84 | 0.0 | 515.1 | 2048.8 | 280 | 1644 | 12478666 |
+| Fast | CPU | 1920×1080 | 3 | 5760×3240 | 170 | 0.0 | 1041.5 | 3166.3 | 394 | 1627 | 13837126 |
+| Fast | CPU | 1920×1080 | 4 | 7680×4320 | 170 | 0.0 | 1049.7 | 4117.7 | 532 | 1611 | 21434323 |
+
+Both models agreed within one channel level with an untiled 128² crop across a tile junction. A 197 × 311 random portrait compared against a second grid with 29 px halo had maximum difference 1, summed squared byte error 22 Large and 27 Small. Exact alpha coverage and 2×/3× area reduction passed. The harness astronaut 128² to 512² RGB PSNR was 26.63 dB Large and 26.97 Small on both providers versus 21.85 conventional. This uses the image harness sampling method, distinct from Phase A. No new SSIM measurement.
+
+At native pixel scale, face, hair, suit, rocket structure and UI text crops showed no obvious grid discontinuities. Fine text edges remain uneven and colored edge artifacts remain on the rocket. Skin can look smoothed. No separate real building or wide landscape assessment. Cancellation immediately after tile two took 0.54 ms Large and 0.45 ms Small to unwind, excluding any wait inside an active GPU call. Injecting an allocation failure after two real GPU tiles produced a full CPU retry identical to direct CPU inference. Actual device removal and physical exhaustion were not induced.

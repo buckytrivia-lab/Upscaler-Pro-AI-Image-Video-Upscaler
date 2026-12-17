@@ -8,7 +8,7 @@ using Windows.Graphics.Imaging;
 namespace Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 
 public record ImageInfo(uint Width, uint Height, string Format, long Bytes, double DpiX, double DpiY);
-public record ImageResult(string Path, uint Width, uint Height, string Engine = "Conventional");
+public record ImageResult(string Path, uint Width, uint Height, string Engine = "Conventional", InferenceStats? Stats = null);
 public enum OutputFormat { Png, Jpeg }
 
 public static class ImageProcessor
@@ -65,27 +65,35 @@ public static class ImageProcessor
     }
 
     public static Task<ImageResult> UpscaleAsync(string source, string folder, int scale, OutputFormat format,
-        CancellationToken token, Enhancement kind, IProgress<string>? progress = null)
+        CancellationToken token, Enhancement kind, IProgress<string>? progress = null, IProgress<TileProgress>? tiles = null)
     {
         var ai = QuickModel.Resolve(Path.Combine(AppContext.BaseDirectory, "Assets"),
             Path.Combine(Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path, "Models"), token, kind);
-        return ResizeAsync(source, folder, scale, format, token, progress, ai);
+        return ResizeAsync(source, folder, scale, format, token, progress, ai, tiles);
+    }
+
+    internal static async Task EndBatchAsync()
+    {
+        await Gate.WaitAsync();
+        try { await Task.Run(QuickModel.Release); }
+        finally { Gate.Release(); }
     }
 
     internal static async Task<ImageResult> ResizeAsync(string source, string folder, int scale,
-        OutputFormat format, CancellationToken token, IProgress<string>? progress = null, AiOptions? ai = null)
+        OutputFormat format, CancellationToken token, IProgress<string>? progress = null, AiOptions? ai = null,
+        IProgress<TileProgress>? tiles = null)
     {
         if (scale is < 2 or > 4 || !Enum.IsDefined(format)) throw new ArgumentOutOfRangeException();
         await Gate.WaitAsync(token);
         try
         {
-            return await ProcessAsync(Path.GetFullPath(source), Path.GetFullPath(folder), scale, format, token, progress, ai);
+            return await ProcessAsync(Path.GetFullPath(source), Path.GetFullPath(folder), scale, format, token, progress, ai, tiles);
         }
         finally { Gate.Release(); }
     }
 
     private static async Task<ImageResult> ProcessAsync(string source, string folder, int scale,
-        OutputFormat format, CancellationToken token, IProgress<string>? progress, AiOptions? ai)
+        OutputFormat format, CancellationToken token, IProgress<string>? progress, AiOptions? ai, IProgress<TileProgress>? tiles)
     {
         if (!Directory.Exists(folder)) throw new DirectoryNotFoundException();
         using var file = File.Open(source, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -93,15 +101,17 @@ public static class ImageProcessor
         using var input = file.AsRandomAccessStream();
         var decoder = await BitmapDecoder.CreateAsync(input).AsTask(token);
         var info = Describe(decoder, file.Length);
-        if (ai != null && (info.Width > QuickModel.Input || info.Height > QuickModel.Input))
-            throw new NotSupportedException("Choose an image no larger than 128 × 128. Larger images need tiled AI processing.");
+        if (!FitsBuffers(info.Width, info.Height, scale))
+            throw new NotSupportedException("Output exceeds the image buffer capacity. Choose a smaller scale.");
         uint w = checked(info.Width * (uint)scale), h = checked(info.Height * (uint)scale);
         long size = checked((long)w * h * 4);
-        if (size > Math.Min(512L << 20, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 8))
+        // Reserve space for native encoder and validation copies, source, JPEG filter and runtime.
+        long needed = 4 * size + 8L * info.Width * info.Height + (256L << 20);
+        if (needed > Math.Min(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 2, MemoryBudget.Available()))
             throw new NotSupportedException("This output needs more working memory. Choose a smaller scale.");
         var root = Path.GetPathRoot(folder)!;
         if (!root.StartsWith(@"\\") && new DriveInfo(root).AvailableFreeSpace < size + (16L << 20))
-            throw new IOException("Insufficient disk space.");
+            throw new NotSupportedException("Insufficient disk space. Choose another output folder or a smaller scale.");
 
         progress?.Report(ai == null ? "Scaling" : "Decoding to sRGB");
         var transform = new BitmapTransform
@@ -114,16 +124,16 @@ public static class ImageProcessor
             ai == null ? transform : new BitmapTransform(), ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb).AsTask(token);
         var pixels = data.DetachPixelData();
         string engine = "Conventional";
+        InferenceStats? stats = null;
         if (ai != null)
         {
             bool cleanup = info.Format == "JPEG" && JpegCleanup.IsCoarse(file);
             if (cleanup)
                 pixels = JpegCleanup.Filter(pixels, (int)info.Width, (int)info.Height, token);
-            (pixels, engine) = QuickModel.Run(ai, pixels, (int)info.Width, (int)info.Height, token, progress);
+            (pixels, engine, stats) = QuickModel.Run(ai, pixels, (int)info.Width, (int)info.Height, scale, token, progress, tiles);
             if (cleanup) engine += " · JPEG cleanup";
             if (scale != QuickModel.Scale)
             {
-                pixels = ReduceAiOutput(pixels, (int)info.Width, (int)info.Height, scale, token);
                 engine += $" · 4× AI fitted to {scale}×";
             }
         }
@@ -173,33 +183,33 @@ public static class ImageProcessor
                 try { File.Move(temp, target, false); }
                 catch (IOException) when (File.Exists(target) || Directory.Exists(target)) { continue; }
                 owned = false;
-                return new(target, w, h, engine);
+                return new(target, w, h, engine, stats);
             }
         }
         finally { if (owned) File.Delete(temp); }
     }
 
-    // Integrate each output pixel over the 4× prediction. Coverage stays inside
-    // one original pixel, so all contributing samples have identical alpha.
-    private static byte[] ReduceAiOutput(byte[] prediction, int width, int height, int scale, CancellationToken token)
+    internal static bool FitsBuffers(uint width, uint height, int scale) =>
+        width > 0 && height > 0 && (ulong)width * height <= (ulong)Array.MaxLength / (uint)(4 * scale * scale);
+}
+
+internal static class MemoryBudget
+{
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct Status
     {
-        var output = new byte[checked(width * height * scale * scale * 4)];
-        for (int y = 0; y < height * scale; y++)
-        {
-            token.ThrowIfCancellationRequested();
-            for (int x = 0; x < width * scale; x++)
-            for (int channel = 0; channel < 4; channel++)
-            {
-                int total = 0;
-                for (int iy = 0; iy < 4; iy++)
-                for (int ix = 0; ix < 4; ix++)
-                {
-                    int sy = (4*y+iy)/scale, sx = (4*x+ix)/scale;
-                    total += prediction[4*(sy*width*4+sx)+channel];
-                }
-                output[4*(y*width*scale+x)+channel] = (byte)((total+8)/16);
-            }
-        }
-        return output;
+        public uint Length, Load;
+        public ulong Physical, FreePhysical, Commit, FreeCommit, Virtual, FreeVirtual, Extended;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool GlobalMemoryStatusEx(ref Status status);
+
+    internal static long Available()
+    {
+        var status = new Status { Length = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Status>() };
+        return GlobalMemoryStatusEx(ref status)
+            ? (long)(Math.Min(status.FreePhysical, status.FreeCommit) * .75)
+            : GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 4;
     }
 }
