@@ -17,6 +17,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="Assets\QuickSRNetLarge-0.69.0\quicksrnetlarge.onnx;Assets\QuickSRNetLarge-0.69.0\quicksrnetlarge.data" />
+    <Content Include="Assets\QuickSRNetSmall-0.69.0\quicksrnetsmall.onnx;Assets\QuickSRNetSmall-0.69.0\quicksrnetsmall.data;Assets\QuickSRNetSmall-0.69.0\*-license.txt" />
     <Content Include="Assets\SplashScreen.scale-200.png" />
     <Content Include="Assets\LockScreenLogo.scale-200.png" />
     <Content Include="Assets\Square150x150Logo.scale-200.png" />

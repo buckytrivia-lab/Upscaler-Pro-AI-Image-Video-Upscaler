@@ -36,6 +36,14 @@ Local nupkg bytes and SHA-256 in inventory order:
 - WinApp 60696485 85FC175F3101A4EA51E82F8EA3AF98F2AFF166F7DF0E1C82D3FE7B876B1BB6ED
 - Tensors 453618 B750243C36002A62B28B1AC5D3FBC284AD340BA1494CC36ACA110611A0B1F959
 
-## M5 distribution decision
+## M5 distribution decision (historical, superseded in Phase A)
 
 Local developer selection only. The [Qualcomm model card](https://huggingface.co/qualcomm/QuickSRNetSmall) declares BSD-3-Clause but its license section points to the original implementation. Release-specific coverage for the separately supplied data remains unresolved. Keep the graph, weights and Real-ESRGAN out of Git and MSIX. No download occurs in the app. Use the exact v0.69.0 FP32 hashes above. No new production package reference.
+
+## Phase A bundled models — supersedes M5
+
+Both official v0.69.0 FP32 model manifests explicitly declare MODEL_LICENSE_BSD_3_CLAUSE and name the [AIMET license](https://github.com/quic/aimet-model-zoo/blob/develop/LICENSE.md). Qualcomm's [contribution policy](https://github.com/qualcomm/ai-hub-models/blob/main/CONTRIBUTING.md) ties license_type to the source weights. This is model-specific evidence separate from the [AI Hub implementation license](https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/LICENSE). Commercial binary redistribution permitted subject to reproducing notices, conditions and disclaimer and avoiding endorsement. Preserve both complete notices in Assets/QuickSRNetSmall-0.69.0 for both variants in every package. Recheck final Store layout at release.
+
+- [QuickSRNetSmall manifest](https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/quicksrnetsmall/manifest.yaml) and [asset list](https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/quicksrnetsmall/release-assets.yaml). Fast uses M3 graph and external data, unchanged hashes above.
+- [QuickSRNetLarge manifest](https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/quicksrnetlarge/manifest.yaml) and [publisher export](https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/quicksrnetlarge/releases/v0.69.0/quicksrnetlarge-onnx-float.zip). General AI. Unmodified FP32 ZIP 1,638,739 bytes SHA-256 1E502571294303218CD1C821888FEF24D2BAA01C1FE8295B0C58CE28137EEE07. ONNX 73,194 bytes 596DC76793299F0FFBFDA2C249C3617CE36B83B58A3AF9D89A6E5B82D5D40876. External weights 1,739,520 bytes 1022618A3C90F686155E9F8591967EC557583E530849FD56C7000C5A15355DBA.
+- The upstream Small metadata references a 3× checkpoint in its model history. The actual pinned release tensors and tests establish native 4× for both FP32 exports. Only these exact verified artifacts are approved. No model download, paid service or external installation. Real-ESRGAN remains local experiment only. Its 128² test conversion is 4,857,748 bytes SHA-256 167F385EEFE53D0079904F22EE07C09CFBA8CAE2F7FC9E854C923C1E2EDC246B.

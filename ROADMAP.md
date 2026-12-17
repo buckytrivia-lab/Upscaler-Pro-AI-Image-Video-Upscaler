@@ -1,6 +1,6 @@
 # Delivery gates
 
-Approved sequence after M5 is M7A, M6, remaining M7, then M8. Stop at every checkpoint for the user's Git commit and verified push. No M9 authorization. All unlisted progress is pending.
+After M7A, follow phases A through E below. Each phase requires x64 Debug and Release builds, regression tests, actual packaged startup and end-to-end checks of affected features. Record remaining manual checks separately. Stop after each phase for the user's commit and verified push. No M9 authorization.
 
 | Milestone | Acceptance criteria |
 |---|---|
@@ -10,9 +10,11 @@ Approved sequence after M5 is M7A, M6, remaining M7, then M8. Stop at every chec
 | M4 Native images | Test picker integration, metadata, decode, aspect-preserving conventional resize, orientation, alpha and supported encoders. Verify reopened output, collisions, cancellation, cleanup, invalid inputs and source integrity with focused tests and both builds. |
 | M5 AI images | Run selected model offline end-to-end with tested preprocessing and output fidelity. Distinguish AI and conventional modes, report fallback and handle cancellation. |
 | M7A Mockup layouts | Reproduce the four layouts in native WinUI, keep working single-image exports connected, expose top-right settings, gate unavailable features and verify packaged navigation and image export. |
-| M6 Memory | Compare three tile sizes and overlaps against untiled results. Check seams, peak/retained memory, device loss and exhaustion recovery under repeated jobs. |
-| M7 Image UI | Validate Home and image workspace against references with picker/drop, duplicate handling, real aligned previews, zoom, divider, stale-request cancellation and selected/all actions. Gate unavailable features. |
-| M8 Native video | Stream bounded decode and encode, validate metadata, timing, supported codecs, audio and published files. Exercise cancellation and unsupported HDR/depth. |
+| A · AI-only | Remove manual model setup and conventional export. Verify redistribution, automatic integrity checks and offline recovery. Benchmark identical-size Lanczos and genuine AI results using reference images, visual review and CPU/GPU measurements. Verify the labelled Settings button above Enhancement. |
+| B · Settings and destinations | General appearance and editable output folder, native Browse, Clear and known Downloads/Upscaled default. Verify atomic source-generated JSON, Save, Cancel, Reset and restart. Both workspaces show Save to with independent overrides, path tooltips, validation and no redundant picker. Verify collisions and opening the output folder. |
+| C · M6 memory | Prove overlapping tiled inference against untiled references and inspect seams, borders, alpha and color. Benchmark valid tile sizes, 720p and 1080p when safe. Measure session and buffer reuse, peak and retained RAM and VRAM, cancellation, device loss, CPU fallback and exhaustion recovery. |
+| D · M7 image UI | Validate Home and image workspace against references with picker/drop, duplicate handling, actual previews, accurate AI identity and dimensions, synchronized zoom/pan, Fit, 100%, divider, stale-request cancellation, cache and selected/all actions. |
+| E · M8 native video | Native metadata, thumbnail and frame extraction. Stream bounded decode and internal scaling/encode tests. Verify order, VFR, H.264/AAC, audio sync, collisions, cancellation, cleanup and rejection of unsupported HDR/depth. Do not expose non-AI video upscaling. |
 | M9 AI video | Integrate real inference with ordered frames. Measure throughput, flicker, variable timing, sync and feasible 4K output. Verify failure cleanup. |
 | M10 Video UI | Validate timestamp-matched previews, source replacement, supported settings, trustworthy summaries and working start action. Enable queue integration at M11. |
 | M11 Queue | Test serialized mixed jobs, every state and right-edge X transition, cancellation before removal, retry, reorder, pause after current, bulk controls, statistics and media preservation. |
@@ -55,4 +57,11 @@ Approved sequence after M5 is M7A, M6, remaining M7, then M8. Stop at every chec
 - Automated image regression passed 26 checks using the local QuickSRNetSmall files and planet.jpg. No weights added.
 - Packaged deployment, startup and functional checks passed. Debug exercised all four layouts, Light preview and Cancel, model and image selection, and DirectML 128² to 512² PNG. An intermediate theme resource change broke startup and was corrected. Final Release exercised native image and destination selection, conventional 3× to 384² PNG, comparison drag from 50 to 68 and Recent. The final status bar and grip refinements were exercised in Release.
 - Pending manual checks include user acceptance, high contrast, DPI matrix, narrow window behavior, drag-and-drop and full keyboard traversal. Appearance is session-only. Pre-export preview and multiple sources remain in the second M7 phase.
-- Commit pending. Push pending. Suggested commit: M7A: Build mockup-based WinUI shell and connect image export comparison. Stop before M6 until GitHub synchronization is verified.
+- M7A commit 9c6ab6b matched GitHub and the working tree was clean before Phase A.
+
+## Phase A checkpoint — 2026-12-17
+
+- Implementation complete. General AI and Fast use different bundled models, automatic offline repair and genuine CPU fallback. No manual model selection or conventional export. Added JPEG cleanup and labelled Settings above both enhancement panels.
+- Debug and Release x64 compiled cleanly. Packaged Release deployed, launched and imported the user's JPEG. Tested both providers in regression and both model choices in the packaged app. Checked Settings opening and Cancel. Verified Release asset hashes and both notices. Final 4× General AI export with JPEG cleanup matched the automated file hash and enabled comparison.
+- Automated checks passed 33 per model including cache reuse, recovery, corrupt package rejection, cancellation and output integrity. See PERFORMANCE.md for the quality evaluation. User visual acceptance, high contrast and DPI checks remain manual. Persistent folder settings, workspace overrides and restart checks are Phase B. Larger inputs remain blocked until C.
+- Commit pending. Remote push pending. Suggested commit: Phase A: Ship verified AI-only models and improve JPEG enhancement. Stop before Phase B.

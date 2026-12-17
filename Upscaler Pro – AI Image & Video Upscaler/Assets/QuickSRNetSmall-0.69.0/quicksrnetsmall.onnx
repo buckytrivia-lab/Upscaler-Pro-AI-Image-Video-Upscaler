@@ -1,0 +1,340 @@
+
+Qualcomm AI Hub Workbenchaihub-2026.11.20.0:™®
+ì
+image
+model.cnn.0.weight
+model.cnn.0.biasconv2dnode_conv2d"Conv*
+group†*
+pads@@@@†*
+auto_pad"NOTSET†*
+strides@@†*
+	dilations@@†*
+kernel_shape@@†Jƒ
+	namespace∂: qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall/model: qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase/model.cnn: torch.nn.modules.container.Sequential/model.cnn.0: torch.nn.modules.conv.Conv2d/conv2d: aten.conv2d.defaultJ¿
+pkg.torch.onnx.class_hierarchyù['qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall', 'qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase', 'torch.nn.modules.container.Sequential', 'torch.nn.modules.conv.Conv2d', 'aten.conv2d.default']J¬
+pkg.torch.onnx.fx_nodeß%conv2d : [num_users=1] = call_function[target=torch.ops.aten.conv2d.default](args = (%image, %p_model_cnn_0_weight, %p_model_cnn_0_bias, [1, 1], [1, 1]), kwargs = {})JQ
+pkg.torch.onnx.name_scopes3['', 'model', 'model.cnn', 'model.cnn.0', 'conv2d']J±
+pkg.torch.onnx.stack_traceíFile "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/qai_hub_models/models/templates/super_resolution/model.py", line 81, in forward
+    return self.model(image)
+  File "/home/ubuntu/.qaihm/external_repos/templates/quicksrnet/aimet_zoo/7482e7ad551c47a0/aimet_zoo/aimet_zoo_torch/quicksrnet/model/models.py", line 280, in forward
+    x = self.cnn(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/container.py", line 259, in forward
+    input = module(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/conv.py", line 565, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+à
+conv2d
+min_val_cast
+max_val_casthardtanhn4"ClipJ–
+	namespace¬: qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall/model: qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase/model.cnn: torch.nn.modules.container.Sequential/model.cnn.1: torch.nn.modules.activation.Hardtanh/hardtanh: aten.hardtanh.defaultJ 
+pkg.torch.onnx.class_hierarchyß['qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall', 'qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase', 'torch.nn.modules.container.Sequential', 'torch.nn.modules.activation.Hardtanh', 'aten.hardtanh.default']Jî
+pkg.torch.onnx.fx_nodez%hardtanh : [num_users=1] = call_function[target=torch.ops.aten.hardtanh.default](args = (%conv2d, 0.0, 1.0), kwargs = {})JS
+pkg.torch.onnx.name_scopes5['', 'model', 'model.cnn', 'model.cnn.1', 'hardtanh']J¡
+pkg.torch.onnx.stack_trace¢File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/qai_hub_models/models/templates/super_resolution/model.py", line 81, in forward
+    return self.model(image)
+  File "/home/ubuntu/.qaihm/external_repos/templates/quicksrnet/aimet_zoo/7482e7ad551c47a0/aimet_zoo/aimet_zoo_torch/quicksrnet/model/models.py", line 280, in forward
+    x = self.cnn(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/container.py", line 259, in forward
+    input = module(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/activation.py", line 294, in forward
+    return F.hardtanh(input, self.min_val, self.max_val, self.inplace)
+£
+hardtanh
+model.cnn.2.weight
+model.cnn.2.biasconv2d_1node_conv2d_1"Conv*
+group†*
+pads@@@@†*
+auto_pad"NOTSET†*
+strides@@†*
+	dilations@@†*
+kernel_shape@@†J∆
+	namespace∏: qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall/model: qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase/model.cnn: torch.nn.modules.container.Sequential/model.cnn.2: torch.nn.modules.conv.Conv2d/conv2d_1: aten.conv2d.defaultJ¿
+pkg.torch.onnx.class_hierarchyù['qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall', 'qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase', 'torch.nn.modules.container.Sequential', 'torch.nn.modules.conv.Conv2d', 'aten.conv2d.default']J«
+pkg.torch.onnx.fx_node¨%conv2d_1 : [num_users=1] = call_function[target=torch.ops.aten.conv2d.default](args = (%hardtanh, %p_model_cnn_2_weight, %p_model_cnn_2_bias, [1, 1], [1, 1]), kwargs = {})JS
+pkg.torch.onnx.name_scopes5['', 'model', 'model.cnn', 'model.cnn.2', 'conv2d_1']J±
+pkg.torch.onnx.stack_traceíFile "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/qai_hub_models/models/templates/super_resolution/model.py", line 81, in forward
+    return self.model(image)
+  File "/home/ubuntu/.qaihm/external_repos/templates/quicksrnet/aimet_zoo/7482e7ad551c47a0/aimet_zoo/aimet_zoo_torch/quicksrnet/model/models.py", line 280, in forward
+    x = self.cnn(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/container.py", line 259, in forward
+    input = module(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/conv.py", line 565, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+ñ
+conv2d_1
+min_val_cast
+max_val_cast
+hardtanh_1n4_2"ClipJ“
+	namespaceƒ: qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall/model: qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase/model.cnn: torch.nn.modules.container.Sequential/model.cnn.3: torch.nn.modules.activation.Hardtanh/hardtanh_1: aten.hardtanh.defaultJ 
+pkg.torch.onnx.class_hierarchyß['qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall', 'qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase', 'torch.nn.modules.container.Sequential', 'torch.nn.modules.activation.Hardtanh', 'aten.hardtanh.default']Jò
+pkg.torch.onnx.fx_node~%hardtanh_1 : [num_users=1] = call_function[target=torch.ops.aten.hardtanh.default](args = (%conv2d_1, 0.0, 1.0), kwargs = {})JU
+pkg.torch.onnx.name_scopes7['', 'model', 'model.cnn', 'model.cnn.3', 'hardtanh_1']J¡
+pkg.torch.onnx.stack_trace¢File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/qai_hub_models/models/templates/super_resolution/model.py", line 81, in forward
+    return self.model(image)
+  File "/home/ubuntu/.qaihm/external_repos/templates/quicksrnet/aimet_zoo/7482e7ad551c47a0/aimet_zoo/aimet_zoo_torch/quicksrnet/model/models.py", line 280, in forward
+    x = self.cnn(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/container.py", line 259, in forward
+    input = module(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/activation.py", line 294, in forward
+    return F.hardtanh(input, self.min_val, self.max_val, self.inplace)
+ß
+
+hardtanh_1
+model.cnn.4.weight
+model.cnn.4.biasconv2d_2node_conv2d_2"Conv*
+group†*
+pads@@@@†*
+auto_pad"NOTSET†*
+strides@@†*
+	dilations@@†*
+kernel_shape@@†J∆
+	namespace∏: qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall/model: qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase/model.cnn: torch.nn.modules.container.Sequential/model.cnn.4: torch.nn.modules.conv.Conv2d/conv2d_2: aten.conv2d.defaultJ¿
+pkg.torch.onnx.class_hierarchyù['qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall', 'qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase', 'torch.nn.modules.container.Sequential', 'torch.nn.modules.conv.Conv2d', 'aten.conv2d.default']J…
+pkg.torch.onnx.fx_nodeÆ%conv2d_2 : [num_users=1] = call_function[target=torch.ops.aten.conv2d.default](args = (%hardtanh_1, %p_model_cnn_4_weight, %p_model_cnn_4_bias, [1, 1], [1, 1]), kwargs = {})JS
+pkg.torch.onnx.name_scopes5['', 'model', 'model.cnn', 'model.cnn.4', 'conv2d_2']J±
+pkg.torch.onnx.stack_traceíFile "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/qai_hub_models/models/templates/super_resolution/model.py", line 81, in forward
+    return self.model(image)
+  File "/home/ubuntu/.qaihm/external_repos/templates/quicksrnet/aimet_zoo/7482e7ad551c47a0/aimet_zoo/aimet_zoo_torch/quicksrnet/model/models.py", line 280, in forward
+    x = self.cnn(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/container.py", line 259, in forward
+    input = module(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/conv.py", line 565, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+ñ
+conv2d_2
+min_val_cast
+max_val_cast
+hardtanh_2n4_3"ClipJ“
+	namespaceƒ: qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall/model: qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase/model.cnn: torch.nn.modules.container.Sequential/model.cnn.5: torch.nn.modules.activation.Hardtanh/hardtanh_2: aten.hardtanh.defaultJ 
+pkg.torch.onnx.class_hierarchyß['qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall', 'qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase', 'torch.nn.modules.container.Sequential', 'torch.nn.modules.activation.Hardtanh', 'aten.hardtanh.default']Jò
+pkg.torch.onnx.fx_node~%hardtanh_2 : [num_users=1] = call_function[target=torch.ops.aten.hardtanh.default](args = (%conv2d_2, 0.0, 1.0), kwargs = {})JU
+pkg.torch.onnx.name_scopes7['', 'model', 'model.cnn', 'model.cnn.5', 'hardtanh_2']J¡
+pkg.torch.onnx.stack_trace¢File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/qai_hub_models/models/templates/super_resolution/model.py", line 81, in forward
+    return self.model(image)
+  File "/home/ubuntu/.qaihm/external_repos/templates/quicksrnet/aimet_zoo/7482e7ad551c47a0/aimet_zoo/aimet_zoo_torch/quicksrnet/model/models.py", line 280, in forward
+    x = self.cnn(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/container.py", line 259, in forward
+    input = module(input)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/activation.py", line 294, in forward
+    return F.hardtanh(input, self.min_val, self.max_val, self.inplace)
+¸
+
+hardtanh_2
+model.conv_last.weight
+model.conv_last.biasconv2d_3node_conv2d_3"Conv*
+group†*
+pads@@@@†*
+auto_pad"NOTSET†*
+strides@@†*
+	dilations@@†*
+kernel_shape@@†Jô
+	namespaceã: qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall/model: qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase/model.conv_last: torch.nn.modules.conv.Conv2d/conv2d_3: aten.conv2d.defaultJó
+pkg.torch.onnx.class_hierarchyÙ['qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall', 'qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase', 'torch.nn.modules.conv.Conv2d', 'aten.conv2d.default']J—
+pkg.torch.onnx.fx_node∂%conv2d_3 : [num_users=1] = call_function[target=torch.ops.aten.conv2d.default](args = (%hardtanh_2, %p_model_conv_last_weight, %p_model_conv_last_bias, [1, 1], [1, 1]), kwargs = {})JJ
+pkg.torch.onnx.name_scopes,['', 'model', 'model.conv_last', 'conv2d_3']J’
+pkg.torch.onnx.stack_trace∂File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/qai_hub_models/models/templates/super_resolution/model.py", line 81, in forward
+    return self.model(image)
+  File "/home/ubuntu/.qaihm/external_repos/templates/quicksrnet/aimet_zoo/7482e7ad551c47a0/aimet_zoo/aimet_zoo_torch/quicksrnet/model/models.py", line 290, in forward
+    x = self.conv_last(x)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/conv.py", line 565, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+·
+conv2d_3
+min_val_cast
+max_val_cast
+hardtanh_3n4_4"ClipJß
+	namespaceô: qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall/model: qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase/model.clip_output: torch.nn.modules.activation.Hardtanh/hardtanh_3: aten.hardtanh.defaultJ°
+pkg.torch.onnx.class_hierarchy˛['qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall', 'qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase', 'torch.nn.modules.activation.Hardtanh', 'aten.hardtanh.default']Jò
+pkg.torch.onnx.fx_node~%hardtanh_3 : [num_users=1] = call_function[target=torch.ops.aten.hardtanh.default](args = (%conv2d_3, 0.0, 1.0), kwargs = {})JN
+pkg.torch.onnx.name_scopes0['', 'model', 'model.clip_output', 'hardtanh_3']JÁ
+pkg.torch.onnx.stack_trace»File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/qai_hub_models/models/templates/super_resolution/model.py", line 81, in forward
+    return self.model(image)
+  File "/home/ubuntu/.qaihm/external_repos/templates/quicksrnet/aimet_zoo/7482e7ad551c47a0/aimet_zoo/aimet_zoo_torch/quicksrnet/model/models.py", line 292, in forward
+    x = self.clip_output(x)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/activation.py", line 294, in forward
+    return F.hardtanh(input, self.min_val, self.max_val, self.inplace)
+†
+
+hardtanh_3upscaled_imagenode_pixel_shuffle"DepthToSpace*
+mode"CRD†*
+	blocksize†J∏
+	namespace™: qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall/model: qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase/model.depth_to_space: torch.nn.modules.pixelshuffle.PixelShuffle/pixel_shuffle: aten.pixel_shuffle.defaultJ¨
+pkg.torch.onnx.class_hierarchyâ['qai_hub_models.models.quicksrnetsmall.model.QuickSRNetSmall', 'qai_hub_models.models.templates.quicksrnet.external_repos.aimet_zoo.aimet_zoo_torch.quicksrnet.model.models.QuickSRNetBase', 'torch.nn.modules.pixelshuffle.PixelShuffle', 'aten.pixel_shuffle.default']Jú
+pkg.torch.onnx.fx_nodeÅ%pixel_shuffle : [num_users=1] = call_function[target=torch.ops.aten.pixel_shuffle.default](args = (%hardtanh_3, 4), kwargs = {})JT
+pkg.torch.onnx.name_scopes6['', 'model', 'model.depth_to_space', 'pixel_shuffle']Jﬁ
+pkg.torch.onnx.stack_traceøFile "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/qai_hub_models/models/templates/super_resolution/model.py", line 81, in forward
+    return self.model(image)
+  File "/home/ubuntu/.qaihm/external_repos/templates/quicksrnet/aimet_zoo/7482e7ad551c47a0/aimet_zoo/aimet_zoo_torch/quicksrnet/model/models.py", line 294, in forward
+    return self.depth_to_space(x)
+  File "/home/ubuntu/actions-runner/_work/ai-hub-models-internal/ai-hub-models-internal/build/ci-envs/qaihm-build/lib/python3.12/site-packages/torch/nn/modules/pixelshuffle.py", line 62, in forward
+    return F.pixel_shuffle(input, self.upscale_factor)
+main_graph*_ Bmodel.cnn.0.weightj 
+locationquicksrnetsmall.dataj
+offset0j
+length3456p*ô Bmodel.cnn.0.biasJÄfü<Ø›â=XÏ<”≤¨=€§÷∫,µÜgâ9«f]∫©;ç=˘oˆΩç_'<0‰Œº◊Œt=—‘3;ÁØ:Ú0,π‡ÿ¯∫Á’Ò<ü÷<ÛBπïΩ<òª∫VZoΩÂYØæû3æ4Å6ªÕœŸ9[d™:âˆ≥9Ü+<ûö59[Zˇ;*ô Bmodel.cnn.2.biasJÄAU¿º‹W8ΩÇ•ßº@5<	1¡ºÇ÷ÆΩ•QôΩ´3=Ê¬¡;V#£º8ÂZ=I=™rºàü=·√t<Î°|Ω"@•º¸.MΩSM=ãÛΩ:_›<€2=∑ô Ωx2=0K{=S∏=P=d◊Ò=ù∑óºi¿oΩkGæB≈d:*ô Bmodel.cnn.4.biasJÄ°©≠9ÀQ∆ºo ºVS;ø´≠º4 ÊºÆ˜GΩícﬂº©<Ö	Ωú˙j<	C≠º3œºˆ1óºQ
+±º©		ΩS˙ ºE∞µº|ˆÚº¯±;¿(ΩŸjäº?F9:k2;º,I:†ü∑º>Û<Â1Ωñ≥Øπ®±Ωã¶Ω,D<*›0Bmodel.conv_last.biasJ¿"ª∞9π›‘‘7˚0:’ê$9—™∫‚Ë	∫f9‘9ﬂ.ÈπIê∫ﬂ[u∫Ç∂π$ô©π§a∫Ì∫Ê+a9°òà:Â|4:•çå9MAπÃRõ:2°D:å99˚π;˚:®~9
+|sπiÕ>∫ıd|π"«πHD/∫·ã∫wa:‚§9-‡´7]:≤Õ÷9ŸÈßπÉ@ﬁπkÜπ18!¥üπùë2∫Óøñπ®∫9	'∆∏Ì≤‡∏±{ÿ8*Bmin_val_castJ    *Bmax_val_castJ  Ä?*c  Bmodel.cnn.2.weightj 
+locationquicksrnetsmall.dataj
+offset3456j
+length36864p*d  Bmodel.cnn.4.weightj 
+locationquicksrnetsmall.dataj
+offset40320j
+length36864p*h0 Bmodel.conv_last.weightj 
+locationquicksrnetsmall.dataj
+offset77184j
+length55296pZü
+image
+
+
+
+Ä
+Ä"=
+/pkg.torch.export.graph_signature.InputSpec.kind
+USER_INPUT"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNonebk
+upscaled_image
+
+
+
+Ä
+Ä"?
+0pkg.torch.export.graph_signature.OutputSpec.kindUSER_OUTPUTj‰
+model.cnn.0.weight
+
+ 
+
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"9
+!pkg.torch.onnx.original_node_namep_model_cnn_0_weightj‘
+model.cnn.0.bias
+
+
+ "<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"7
+!pkg.torch.onnx.original_node_namep_model_cnn_0_biasj‘
+model.cnn.2.bias
+
+
+ "<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"7
+!pkg.torch.onnx.original_node_namep_model_cnn_2_biasj‘
+model.cnn.4.bias
+
+
+ "<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"7
+!pkg.torch.onnx.original_node_namep_model_cnn_4_biasj‹
+model.conv_last.bias
+
+
+0"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone";
+!pkg.torch.onnx.original_node_namep_model_conv_last_biasjK
+min_val_cast
+ "3
+$pkg.onnxscript.optimizer.folded_from['min_val']jK
+max_val_cast
+ "3
+$pkg.onnxscript.optimizer.folded_from['max_val']j‰
+model.cnn.2.weight
+
+ 
+ 
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"9
+!pkg.torch.onnx.original_node_namep_model_cnn_2_weightj‰
+model.cnn.4.weight
+
+ 
+ 
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"9
+!pkg.torch.onnx.original_node_namep_model_cnn_4_weightjÏ
+model.conv_last.weight
+
+0
+ 
+
+"<
+/pkg.torch.export.graph_signature.InputSpec.kind	PARAMETER"=
+5pkg.torch.export.graph_signature.InputSpec.persistentNone"=
+!pkg.torch.onnx.original_node_namep_model_conv_last_weightj"
+conv2d
+
+
+ 
+Ä
+Äj$
+hardtanh
+
+
+ 
+Ä
+Äj$
+conv2d_1
+
+
+ 
+Ä
+Äj&
+
+hardtanh_1
+
+
+ 
+Ä
+Äj$
+conv2d_2
+
+
+ 
+Ä
+Äj&
+
+hardtanh_2
+
+
+ 
+Ä
+Äj$
+conv2d_3
+
+
+0
+Ä
+Äj&
+
+hardtanh_3
+
+
+0
+Ä
+ÄÇ◊
+0pkg.torch.export.ExportedProgram.graph_signature¢
+# inputs
+p_model_cnn_0_weight: PARAMETER target='model.cnn.0.weight'
+p_model_cnn_0_bias: PARAMETER target='model.cnn.0.bias'
+p_model_cnn_2_weight: PARAMETER target='model.cnn.2.weight'
+p_model_cnn_2_bias: PARAMETER target='model.cnn.2.bias'
+p_model_cnn_4_weight: PARAMETER target='model.cnn.4.weight'
+p_model_cnn_4_bias: PARAMETER target='model.cnn.4.bias'
+p_model_conv_last_weight: PARAMETER target='model.conv_last.weight'
+p_model_conv_last_bias: PARAMETER target='model.conv_last.bias'
+image: USER_INPUT
+
+# outputs
+pixel_shuffle: USER_OUTPUT
+Ç8
+2pkg.torch.export.ExportedProgram.range_constraints{}B
+ r
+source_model_type.pt2

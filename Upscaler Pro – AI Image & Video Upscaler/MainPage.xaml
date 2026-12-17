@@ -235,25 +235,32 @@
                             <Button x:Name="Replace" Content="+  Add image" Height="64" Click="ChooseImage"/>
                         </StackPanel>
                     </StackPanel>
-                    <StackPanel x:Name="Controls" Grid.Column="1" Spacing="12">
+                    <StackPanel x:Name="Controls" Grid.Column="1" Spacing="8">
+                        <Button HorizontalAlignment="Right" Click="ShowSettings" AutomationProperties.Name="Settings">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE713;" FontSize="16"/>
+                                <TextBlock Text="Settings"/>
+                            </StackPanel>
+                        </Button>
                         <Border Style="{StaticResource Card}">
-                            <StackPanel Spacing="12">
+                            <StackPanel Spacing="7">
                                 <TextBlock Text="Enhancement" Style="{StaticResource Label}"/>
-                                <TextBlock x:Name="Mode" Text="Conventional resizing"/>
-                                <Button x:Name="ModelButton" HorizontalAlignment="Stretch" Content="Choose QuickSRNetSmall model…" Click="ChooseModel"/>
-                                <CheckBox x:Name="UseAi" Content="Use QuickSRNetSmall 4×" Visibility="Collapsed" Checked="ModeChanged" Unchecked="ModeChanged"/>
-                                <CheckBox x:Name="CpuOnly" Content="Use CPU instead of DirectML" Visibility="Collapsed"/>
+                                <ComboBox x:Name="Model" Header="AI model" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="ModelChanged">
+                                    <ComboBoxItem Content="General AI"/>
+                                    <ComboBoxItem Content="Fast"/>
+                                </ComboBox>
+                                <TextBlock x:Name="ModelHint" Text="Local AI for detailed photos and graphics." Style="{StaticResource Note}"/>
                                 <TextBlock Text="Scale"/>
                                 <Grid x:Name="ScaleChoice" ColumnDefinitions="*,*,*" ColumnSpacing="2" Background="{ThemeResource PanelLine}" Padding="3" CornerRadius="6">
-                                    <ToggleButton Content="2×" IsChecked="True" HorizontalAlignment="Stretch" Click="SelectScale"/>
+                                    <ToggleButton Content="2×" HorizontalAlignment="Stretch" Click="SelectScale"/>
                                     <ToggleButton Content="3×" Grid.Column="1" HorizontalAlignment="Stretch" Click="SelectScale"/>
-                                    <ToggleButton Content="4×" Grid.Column="2" HorizontalAlignment="Stretch" Click="SelectScale"/>
+                                    <ToggleButton Content="4×" IsChecked="True" Grid.Column="2" HorizontalAlignment="Stretch" Click="SelectScale"/>
                                 </Grid>
-                                <TextBlock Text="Local AI accepts up to 128 × 128. Generated detail may differ from the original." Style="{StaticResource Note}" FontSize="12"/>
+                                <TextBlock Text="Native 4× AI, reduced for 2× and 3×. Input up to 128 × 128. Generated detail may differ from the original." Style="{StaticResource Note}" FontSize="12"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">
-                            <StackPanel Spacing="12">
+                            <StackPanel Spacing="7">
                                 <TextBlock Text="Output" Style="{StaticResource Label}"/>
                                 <ComboBox x:Name="Format" Header="Format" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OutputChanged">
                                     <ComboBoxItem Content="PNG"/><ComboBoxItem Content="JPEG (opaque only)"/>
@@ -287,6 +294,12 @@
                         </Grid>
                     </StackPanel>
                     <StackPanel x:Name="VideoControls" Grid.Column="1" Spacing="12">
+                        <Button HorizontalAlignment="Right" Click="ShowSettings" AutomationProperties.Name="Settings">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE713;" FontSize="16"/>
+                                <TextBlock Text="Settings"/>
+                            </StackPanel>
+                        </Button>
                         <Border Style="{StaticResource Card}">
                             <StackPanel Spacing="12">
                                 <TextBlock Text="Enhancement" Style="{StaticResource Label}"/>

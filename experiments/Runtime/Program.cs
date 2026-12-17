@@ -21,7 +21,8 @@ static byte[] Info(string name, int n) => Join(Str(1,name), Field(2,Field(1,Int(
     Field(2, new[]{1,1,n,n}.Select(d=>Field(1,Int(1,d))).ToArray()))));
 if(args.Length>0)
 {
-    if(args[0].EndsWith(".onnx")) Measure(null,args[0],128);
+    if(args[0]=="quality") Quality.Compare(args, ConvertGeneral(args[1],128));
+    else if(args[0].EndsWith(".onnx")) Measure(null,args[0],128);
     else Evaluate(args[0]);
     return;
 }
@@ -103,7 +104,8 @@ static unsafe List<int> HardwareAdapters()
 }
 
 // Only the exact official checkpoint is supported. Never execute pickle code.
-static void Evaluate(string path)
+static void Evaluate(string path) => Measure(ConvertGeneral(path,64),null,64);
+static byte[] ConvertGeneral(string path,int n)
 {
     using var file=File.OpenRead(path);
     if(Convert.ToHexString(SHA256.HashData(file))!="8DC7EDB9AC80CCDC30C3A5DCA6616509367F05FBC184AD95B731F05BECE96292")
@@ -146,13 +148,13 @@ static void Evaluate(string path)
     var skip=Node("Resize",["x","",scales],Attr("coordinate_transformation_mode",3,Str(4,"asymmetric")),
         Attr("nearest_mode",3,Str(4,"floor")));
     v=Node("Add",[v,skip]);
-    const int n=64,m=4*n;
+    int m=4*n;
     static byte[] Shape(string name,int size)=>Join(Str(1,name),Field(2,Field(1,Int(1,1),
         Field(2,new[]{1,3,size,size}.Select(d=>Field(1,Int(1,d))).ToArray()))));
     var bytes=Join(Int(1,8),Field(7,Join(nodes.ToArray()),Str(2,"general"),Join(tensors.ToArray()),
         Field(11,Shape("x",n)),Field(12,Shape(v,m))),Field(8,Int(2,13)));
     Console.WriteLine($"ONNX {bytes.Length} {Convert.ToHexString(SHA256.HashData(bytes))}");
-    Measure(bytes,null,n);
+    return bytes;
 }
 static void Measure(byte[] bytes,string path,int n)
 {

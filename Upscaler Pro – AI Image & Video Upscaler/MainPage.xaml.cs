@@ -19,9 +19,7 @@ public sealed partial class MainPage : Page
 {
     private Window _owner = null!;
     private string? _source;
-    private string? _modelPath;
-    private int _previousScale = 2;
-    private int _scale = 2;
+    private int _scale = 4;
     private CancellationTokenSource? _active;
     private bool _closeRequested;
 
@@ -92,6 +90,12 @@ public sealed partial class MainPage : Page
     }
 
     private void OutputChanged(object sender, SelectionChangedEventArgs e) => ResetResult();
+    private void ModelChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ModelHint == null) return;
+        ModelHint.Text = Model.SelectedIndex == 1 ? "Lightweight AI for quicker processing." : "Local AI for detailed photos and graphics.";
+        ResetResult();
+    }
     private void SelectScale(object sender, RoutedEventArgs e) => SetScale(Grid.GetColumn((ToggleButton)sender) + 2);
     private void SetScale(int value)
     {
@@ -109,7 +113,7 @@ public sealed partial class MainPage : Page
         Status.Text = "";
         Resolution.Visibility = Visibility.Visible;
         Resolution.Text = $"{_info.Width * _scale} × {_info.Height * _scale} pixels";
-        Subtitle.Text = "Upscale the image to compare before and after.";
+        Subtitle.Text = _info.Width > 128 || _info.Height > 128 ? "Choose an image up to 128 × 128 for AI processing." : "Upscale the image to compare before and after.";
     }
 
     private void DragImage(object sender, DragEventArgs e)
@@ -200,33 +204,7 @@ public sealed partial class MainPage : Page
         });
     }
 
-    private async void ChooseModel(object sender, RoutedEventArgs e)
-    {
-        await RunAsync(async token =>
-        {
-            var picker = new FileOpenPicker();
-            Attach(picker);
-            picker.FileTypeFilter.Add(".onnx");
-            var file = await picker.PickSingleFileAsync().AsTask(token);
-            if (file is null) return;
-            _modelPath = file.Path;
-            UseAi.Visibility = Visibility.Visible;
-            ResetResult();
-            UseAi.IsChecked = true;
-            Status.Text = $"{file.Name} selected. Model and weights will be verified before use.";
-        });
-    }
-
-    private void ModeChanged(object sender, RoutedEventArgs e)
-    {
-        bool ai = UseAi.IsChecked == true;
-        if (ai) _previousScale = _scale;
-        SetScale(ai ? 4 : _previousScale);
-        foreach (ToggleButton choice in ScaleChoice.Children) choice.IsEnabled = !ai || Grid.GetColumn(choice) == 2;
-        CpuOnly.Visibility = ai ? Visibility.Visible : Visibility.Collapsed;
-        Mode.Text = ai ? "QuickSRNetSmall · AI" : "Conventional resizing";
-        ResetResult();
-    }
+    private void ShowSettings(object sender, RoutedEventArgs e) => ((MainWindow)_owner).Settings((Button)sender);
 
     private async void Resize(object sender, RoutedEventArgs e)
     {
@@ -240,16 +218,16 @@ public sealed partial class MainPage : Page
             if (folder is null) return;
             string destination = folder.Path;
             int scale = _scale;
+            var kind = Model.SelectedIndex == 1 ? Enhancement.Fast : Enhancement.General;
             var format = Format.SelectedIndex == 0 ? OutputFormat.Png : OutputFormat.Jpeg;
             Cancel.Visibility = Visibility.Visible;
             Cancel.Focus(FocusState.Programmatic);
-            Status.Text = "Resizing…";
-            var ai = UseAi.IsChecked == true && _modelPath != null ? new AiOptions(_modelPath, CpuOnly.IsChecked != true) : null;
+            Status.Text = "Preparing local AI…";
             var progress = new Progress<string>(message =>
             {
                 if (_active?.Token == token && !token.IsCancellationRequested) Status.Text = message;
             });
-            var result = await Task.Run(() => ImageProcessor.ResizeAsync(path, destination, scale, format, token, progress, ai), token);
+            var result = await Task.Run(() => ImageProcessor.UpscaleAsync(path, destination, scale, format, token, kind, progress), token);
             var recent = new Button { Content = $"{Path.GetFileName(result.Path)}   ·   {scale}×   ·   {result.Engine}",
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
             ToolTipService.SetToolTip(recent, result.Path);
@@ -288,14 +266,13 @@ public sealed partial class MainPage : Page
         foreach (NavigationViewItem item in Nav.MenuItems) item.IsEnabled = false;
         Home.IsHitTestVisible = false;
         Replace.IsEnabled = false;
-        Choose.IsEnabled = Format.IsEnabled = Export.IsEnabled = false;
+        Model.IsEnabled = Choose.IsEnabled = Format.IsEnabled = Export.IsEnabled = false;
         foreach (ToggleButton choice in ScaleChoice.Children) choice.IsEnabled = false;
-        ModelButton.IsEnabled = UseAi.IsEnabled = CpuOnly.IsEnabled = false;
         Status.Text = "";
         try { await work(operation.Token); }
         catch (OperationCanceledException) { Status.Text = "Cancelled."; }
-        catch (Microsoft.ML.OnnxRuntime.OnnxRuntimeException) { Status.Text = "AI inference failed. Check the model or choose conventional resizing."; }
-        catch (FileNotFoundException) { Status.Text = "Check the source image and, for AI, keep quicksrnetsmall.data beside the model."; }
+        catch (Microsoft.ML.OnnxRuntime.OnnxRuntimeException) { Status.Text = "AI processing failed. Close other apps and retry. If the problem continues, repair Upscaler Pro."; }
+        catch (FileNotFoundException) { Status.Text = "Check that the image still exists. If it does, repair Upscaler Pro to restore the built-in AI."; }
         catch (NotSupportedException ex) { Status.Text = ex.Message; }
         catch (OutOfMemoryException) { Status.Text = "Insufficient memory. Try a smaller image or scale."; }
         catch (UnauthorizedAccessException) { Status.Text = "Access denied. Choose a readable image and writable folder."; }
@@ -307,10 +284,9 @@ public sealed partial class MainPage : Page
             for (int i = 0; i < 4; i++) ((NavigationViewItem)Nav.MenuItems[i]).IsEnabled = true;
             Home.IsHitTestVisible = true;
             Replace.IsEnabled = true;
-            Choose.IsEnabled = ModelButton.IsEnabled = CpuOnly.IsEnabled = Format.IsEnabled = true;
-            UseAi.IsEnabled = _modelPath != null;
-            foreach (ToggleButton choice in ScaleChoice.Children) choice.IsEnabled = UseAi.IsChecked != true || Grid.GetColumn(choice) == 2;
-            Export.IsEnabled = _source is not null;
+            Model.IsEnabled = Choose.IsEnabled = Format.IsEnabled = true;
+            foreach (ToggleButton choice in ScaleChoice.Children) choice.IsEnabled = true;
+            Export.IsEnabled = _source is not null && _info is { Width: <= 128, Height: <= 128 };
             _active = null;
             if (_closeRequested) _owner.Close();
         }

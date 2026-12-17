@@ -82,7 +82,32 @@ try
     await Expect<NotSupportedException>(()=>ImageProcessor.ResizeAsync(source,dir,2,OutputFormat.Png,default,ai:new(broken)));
     if (args.Length >= 2)
     {
-        var model = new AiOptions(Path.GetFullPath(args[0]));
+        var kind = Path.GetFileName(args[0]) == "quicksrnetlarge.onnx" ? Enhancement.General : Enhancement.Fast;
+        var spec = QuickModel.Get(kind);
+        var model = new AiOptions(Path.GetFullPath(args[0]), Kind:kind);
+        var assets = Directory.CreateDirectory(Path.Combine(dir,"assets")).FullName;
+        var version = Directory.CreateDirectory(Path.Combine(assets,spec.Folder)).FullName;
+        foreach (var name in new[]{spec.Stem+".onnx",spec.Stem+".data"})
+            File.Copy(Path.Combine(Path.GetDirectoryName(model.ModelPath)!,name),Path.Combine(version,name));
+        var cache = Path.Combine(dir,"cache");
+        var managed = QuickModel.Resolve(assets,cache,default,kind);
+        var installed = File.GetLastWriteTimeUtc(managed.ModelPath);
+        QuickModel.Resolve(assets,cache,default,kind);
+        Check(installed == File.GetLastWriteTimeUtc(managed.ModelPath),"model cache reused");
+        File.WriteAllText(managed.ModelPath,"corrupt");
+        File.Delete(Path.ChangeExtension(managed.ModelPath,".data"));
+        QuickModel.Resolve(assets,cache,default,kind);
+        Check(new FileInfo(managed.ModelPath).Length==spec.GraphBytes && new FileInfo(Path.ChangeExtension(managed.ModelPath,".data")).Length==spec.DataBytes,"offline model repair");
+        foreach(int scale in new[]{2,3})
+        {
+            var fitted=await ImageProcessor.ResizeAsync(source,dir,scale,OutputFormat.Png,default,ai:managed with {PreferDirectML=false});
+            var fittedPixels=await Read(fitted.Path);
+            Check(fitted.Width==32*scale && fitted.Height==16*scale && fitted.Engine.Contains("4× AI")
+                && fittedPixels.Where((_,i)=>i%4==3).All(a=>a==128),$"AI {scale}x dimensions and alpha");
+        }
+        File.WriteAllText(Path.Combine(version,spec.Stem+".data"),"bad");
+        await Expect<NotSupportedException>(()=>Task.Run(()=>QuickModel.Resolve(assets,Path.Combine(dir,"empty"),default,kind)));
+        await Expect<OperationCanceledException>(()=>Task.Run(()=>QuickModel.Resolve(assets,cache,new CancellationToken(true),kind)));
         var alpha = await ImageProcessor.ResizeAsync(source,dir,4,OutputFormat.Png,default,ai:model);
         var alphaPixels = await Read(alpha.Path);
         Check(alpha is { Width:128, Height:64 } && alphaPixels.Where((_,i)=>i%4==3).All(a=>a==128)
@@ -95,6 +120,14 @@ try
         Check(!Directory.EnumerateFiles(dir,"*.tmp").Any(),"AI cancellation cleanup");
         foreach (var photo in args.Skip(1))
         {
+            if ((await ImageProcessor.InspectAsync(photo,default)) is { Width:128, Height:128 })
+            {
+                var real=await ImageProcessor.ResizeAsync(photo,dir,4,OutputFormat.Png,default,ai:managed);
+                Check(real.Engine.Contains("JPEG cleanup") && real.Width==512,"compressed JPEG processing");
+                if (Environment.GetEnvironmentVariable("UPSCALER_TEST_JPEG") is string samplePath)
+                    File.Copy(real.Path,samplePath,false);
+                continue;
+            }
             await Expect<NotSupportedException>(()=>ImageProcessor.ResizeAsync(photo,dir,4,OutputFormat.Png,default,ai:model));
             async Task<string> Sample(uint side)
             {

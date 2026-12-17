@@ -1,5 +1,13 @@
 # Upscaler Pro product and architecture
 
+## Current product contract — phases A through E
+
+This section supersedes conflicting historical notes below. All user-facing image and future video upscaling must run a validated AI model. Conventional scaling is internal only. Never offer it after inference failure. The image workspace calls UpscaleAsync with the selected enhancement. General AI uses QuickSRNetLarge, Fast uses QuickSRNetSmall. A failed DirectML session retries genuine CPU inference. Output status identifies the actual model and provider.
+
+Use pinned v0.69.0 package resources, no network. Resolve the chosen graph and external weights into versioned LocalCache/Models storage on demand. Reuse valid copies and repair missing or damaged files via exclusive temporary writes and atomic moves. Validate file lengths, SHA-256 and tensor contract before inference. An invalid package and invalid cache require repair. No file picker or user runtime configuration.
+
+Apply limited RGB edge-preserving smoothing before inference for coarse baseline JPEG quantization tables. This reduces block artifacts at the cost of some texture. Never alter the comparison original. Native 4× output is coverage-averaged for 2× and 3×. Up to 128² per source until C. Settings is a gear plus text above Enhancement on image and video pages. Phase B adds persistent General settings and visible Save to controls before export. Phase D adds pre-export previews and inspection modes. Queue rows and their rightmost X remain M11.
+
 ## Baseline and boundaries
 
 One packaged C# WinUI 3 XAML project, net10.0-windows10.0.26100.0, template minimum 17763, target Windows 11 x64. App activates MainWindow and navigates RootFrame to MainPage. Release publish enables trimming and ReadyToRun. Preserve the template identity until authorized Store association. Review existing runFullTrust and systemAIModels declarations before distribution. Neither establishes runtime capabilities.

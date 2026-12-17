@@ -1,4 +1,4 @@
-using Microsoft.UI.Xaml;
+﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI;
 
@@ -36,10 +36,9 @@ namespace Upscaler_Pro___AI_Image___Video_Upscaler
             bar.ButtonForegroundColor = Shell.ActualTheme == ElementTheme.Dark ? Colors.White : Colors.Black;
         }
 
-        private async void Settings(object sender, RoutedEventArgs e)
+        internal async void Settings(Button button)
         {
             if (Shell.XamlRoot is not { } root || root.Content is null) return;
-            var button = (Button)sender;
             button.IsEnabled = false;
             var previous = Shell.RequestedTheme;
             var themes = new ComboBox { Header = "Appearance", ItemsSource = new[] { "System", "Light", "Dark" },

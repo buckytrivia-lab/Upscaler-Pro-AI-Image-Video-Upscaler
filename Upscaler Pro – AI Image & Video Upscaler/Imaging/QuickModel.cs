@@ -8,7 +8,8 @@ using System.Threading;
 
 namespace Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 
-public sealed record AiOptions(string ModelPath, bool PreferDirectML = true);
+public enum Enhancement { General, Fast }
+internal sealed record AiOptions(string ModelPath, bool PreferDirectML = true, Enhancement Kind = Enhancement.Fast);
 
 internal static class QuickModel
 {
@@ -23,10 +24,64 @@ internal static class QuickModel
         try
         {
             if (stream.Length != size || Convert.ToHexString(SHA256.HashData(stream)) != hash)
-                throw new NotSupportedException("Use the verified QuickSRNetSmall v0.69.0 FP32 model and matching data file.");
+                throw new NotSupportedException("The built-in AI files failed verification. Repair or reinstall Upscaler Pro.");
             return stream;
         }
         catch { stream.Dispose(); throw; }
+    }
+
+    internal sealed record Artifact(string Name, int GraphBytes, string Graph, int DataBytes, string Data)
+    {
+        internal string Folder => Name + "-0.69.0";
+        internal string Stem => Name.ToLowerInvariant();
+    }
+    internal static Artifact Get(Enhancement kind) => kind switch
+    {
+        Enhancement.Fast => new("QuickSRNetSmall", 21632, GraphHash, 132480, DataHash),
+        Enhancement.General => new("QuickSRNetLarge", 73194,
+            "596DC76793299F0FFBFDA2C249C3617CE36B83B58A3AF9D89A6E5B82D5D40876", 1739520,
+            "1022618A3C90F686155E9F8591967EC557583E530849FD56C7000C5A15355DBA"),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    internal static AiOptions Resolve(string assets, string cache, CancellationToken token, Enhancement kind)
+    {
+        var spec = Get(kind);
+        string target = Path.Combine(cache, spec.Folder);
+        Directory.CreateDirectory(target);
+        string Install(string name, long length, string sha)
+        {
+            token.ThrowIfCancellationRequested();
+            string path = Path.Combine(target, name);
+            if (File.Exists(path))
+            {
+                using var current = File.OpenRead(path);
+                if (current.Length == length && Convert.ToHexString(SHA256.HashData(current)) == sha)
+                    return path;
+            }
+            using var source = Verified(Path.Combine(assets, spec.Folder, name), length, sha);
+            source.Position = 0;
+            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            bool ownsTemp = false;
+            try
+            {
+                using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    ownsTemp = true;
+                    source.CopyTo(output);
+                }
+                token.ThrowIfCancellationRequested();
+                File.Move(temp, path, true);
+                ownsTemp = false;
+                return path;
+            }
+            finally
+            {
+                if (ownsTemp) File.Delete(temp);
+            }
+        }
+        Install(spec.Stem + ".data", spec.DataBytes, spec.Data);
+        return new(Install(spec.Stem + ".onnx", spec.GraphBytes, spec.Graph), Kind: kind);
     }
 
     internal static DenseTensor<float> Prepare(byte[] bgra, int width, int height)
@@ -49,20 +104,21 @@ internal static class QuickModel
         int height, CancellationToken token, IProgress<string>? progress)
     {
         token.ThrowIfCancellationRequested();
-        progress?.Report("Checking QuickSRNetSmall files");
-        using var graph = Verified(config.ModelPath, 21632, GraphHash);
-        using var data = Verified(Path.Combine(Path.GetDirectoryName(graph.Name)!, "quicksrnetsmall.data"), 132480, DataHash);
+        var spec = Get(config.Kind);
+        progress?.Report("Checking local AI");
+        using var graph = Verified(config.ModelPath, spec.GraphBytes, spec.Graph);
+        using var data = Verified(Path.Combine(Path.GetDirectoryName(graph.Name)!, spec.Stem + ".data"), spec.DataBytes, spec.Data);
         var input = Prepare(original, width, height);
         if (config.PreferDirectML)
         {
-            try { return (Infer(true), "QuickSRNetSmall · DirectML"); }
+            try { return (Infer(true), spec.Name + " · DirectML"); }
             catch (Exception ex) when (ex is OnnxRuntimeException or EntryPointNotFoundException or OutOfMemoryException)
             {
                 token.ThrowIfCancellationRequested();
                 progress?.Report("DirectML failed. Retrying on CPU");
             }
         }
-        return (Infer(false), config.PreferDirectML ? "QuickSRNetSmall · CPU fallback" : "QuickSRNetSmall · CPU");
+        return (Infer(false), spec.Name + (config.PreferDirectML ? " · CPU fallback" : " · CPU"));
 
         byte[] Infer(bool gpu)
         {
