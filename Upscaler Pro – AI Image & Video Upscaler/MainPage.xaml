@@ -11,10 +11,15 @@
     <ScrollViewer>
         <StackPanel Margin="32" Spacing="16" MaxWidth="560" HorizontalAlignment="Left">
             <TextBlock Text="Resize an image" Style="{ThemeResource TitleTextBlockStyle}" />
-            <TextBlock Text="Conventional resizing • PNG and JPEG" TextWrapping="Wrap" />
+            <TextBlock Text="PNG and JPEG • Local processing" TextWrapping="Wrap" />
             <StackPanel Spacing="12">
                 <Button x:Name="Choose" Content="Choose image" Click="ChooseImage" />
                 <TextBlock x:Name="Details" TextWrapping="Wrap" />
+                <Button x:Name="ModelButton" Content="Choose QuickSRNetSmall model…" Click="ChooseModel" />
+                <TextBlock Text="Optional local AI model • Native 4× • Input up to 128 × 128. Generated detail may differ from the original." TextWrapping="Wrap" />
+                <CheckBox x:Name="UseAi" Content="Use QuickSRNetSmall 4×" IsEnabled="False"
+                          Checked="ModeChanged" Unchecked="ModeChanged" />
+                <CheckBox x:Name="CpuOnly" Content="Use CPU instead of DirectML" Visibility="Collapsed" />
                 <ComboBox x:Name="ScaleChoice" Header="Scale" SelectedIndex="0">
                     <ComboBoxItem Content="2×" />
                     <ComboBoxItem Content="3×" />

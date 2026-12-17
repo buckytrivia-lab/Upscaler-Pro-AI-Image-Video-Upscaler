@@ -37,3 +37,12 @@ Proceed in numerical order. Each milestone depends on the previous gate. Changes
 - Compilation passed for Debug and Release x64, 0 warnings and errors. Corrected name present in both executables. All 13 automated image regression checks passed.
 - Deployment and activation verified for Debug x64 through Visual Studio Start Without Debugging (Package). Verified the corrected AppX executable and package window. Native file and destination pickers worked. Converted a JPEG (1280 × 1280) to PNG (2560 × 2560) and independently reopened the 5,281,086-byte file. Release UI activation and user acceptance pending.
 - Commit pending, remote synchronization pending. Suggested commit: Fix packaged startup XML and require runtime verification at milestone checkpoints. Keep this repair separate from the unattended M5–M8 batch.
+
+## M5 checkpoint — 2026-12-17
+
+- Prior repair c6fb1e7 verified against the tracking ref and push reflog. Release x64 packaged baseline deployed and opened. Both source manifests parsed and the product name matched.
+- Implementation complete. Local QuickSRNetSmall 4× selection, checked files and tensors, CPU and DirectML, explicit fallback, progress, cooperative cancellation, bounded single-image export. Input up to 128² until M6. No model bundled. See MODEL_LICENSES.md for release gate.
+- Debug and Release x64 builds passed, zero errors and warnings. Initial incremental Release activation opened but first use crashed with WER 80070002 and stale deployment dependency metadata. Rebuilt Release and verified the ONNX entry in the deployed .deps.json.
+- Automated regression passed with 26 checks per photo run including the original 13 checks. See PERFORMANCE.md for both comparisons.
+- Packaged deployment and interactive startup verified in Debug and Release. Release image, model and destination pickers worked. DirectML and CPU each produced a separate 512² PNG from the same 128² input. Reopened the GPU image. Hardware fault injection, larger inputs and repeated-job memory testing remain for M6. User acceptance pending.
+- Git commit pending. Remote push pending. Suggested commit: Integrate verified local QuickSRNetSmall 4x image inference with DirectML and CPU. Stop before M6 until the user commits and pushes.

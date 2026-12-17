@@ -37,3 +37,14 @@ DML fallback disabled. Max CPU/GPU absolute differences 1.91e-6 and 1.14e-6 resp
 ## M4 functional regression
 
 Release x64 tests/Images uses the app processor source directly with generated fixtures. 13 checks passed, including three concurrent requests serialized through one gate. No full-resolution performance or retained memory benchmark performed. Verify sustained loads separately.
+
+## M5 end-to-end comparison, 2026-12-17
+
+Same development PC as M2. Release x64 processor test, one export per path per photo, 128² PNG to 512² PNG. Includes session creation, file checks, inference or conventional scaling, encoding, validation and publication. Excludes fixture preparation and scoring. Each process first ran deterministic checks. Compare reopened RGB against the original photo independently reduced to a 512² central square using Windows Fant. No general speed claim.
+
+| Test photo | Conventional ms / dB | CPU AI ms / dB | DirectML AI ms / dB |
+|---|---:|---:|---:|
+| [PIA00405](https://images-assets.nasa.gov/image/PIA00405/PIA00405~medium.jpg) | 31.84 / 25.19 | 52.44 / 28.29 | 597.33 / 28.29 |
+| [PIA01492](https://images-assets.nasa.gov/image/PIA01492/PIA01492~medium.jpg) | 26.17 / 35.28 | 41.52 / 42.11 | 529.86 / 42.11 |
+
+Courtesy NASA/JPL-Caltech. Local evaluation only, see [usage policy](https://www.jpl.nasa.gov/jpl-image-use-policy/). Both providers agreed within one 8-bit code value. The first photo was square. For the second, the harness was extended to crop scaled rectangular fixtures. DirectML setup dominates these small jobs relative to the M3 warm runs. Test session reuse before selecting a default for tiled work.

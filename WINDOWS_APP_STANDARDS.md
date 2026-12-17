@@ -123,3 +123,5 @@ Do not modify previous repositories without explicit authorization.
 - Never report runtime verification as passed based solely on automated unit tests or successful builds.
 - Explicitly distinguish compilation, deployment, activation and functional verification.
 - Validate the native executable's embedded app.manifest separately from Package.appxmanifest. Check SideBySide and AppModel-Runtime events if registration succeeds but activation fails.
+
+- When new managed code becomes reachable in trimmed Release, check the deployed .deps.json as well as DLL presence. An incremental layout may retain stale dependency metadata. If startup or first use fails, rebuild the affected configuration, redeploy and exercise the failing path again.

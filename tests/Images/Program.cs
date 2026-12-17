@@ -75,10 +75,77 @@ try
         ImageProcessor.ResizeAsync(jpeg,dir,4,OutputFormat.Png,default)));
     Check(jobs.Select(j=>j.Path).Distinct().Count()==3 && jobs.All(j=>j is { Width:64,Height:128 }),
         "concurrent requests and 4x JPEG to PNG");
+    var tensor = QuickModel.Prepare([0, 128, 255, 24], 1, 1);
+    Check(tensor[0,0,0,0] == 1 && tensor[0,1,127,127] == 128/255f && tensor[0,2,0,0] == 0,
+        "BGRA to planar normalized RGB and edge padding");
+    await Expect<NotSupportedException>(()=>ImageProcessor.ResizeAsync(source,dir,4,OutputFormat.Png,default,ai:new(broken)));
+    await Expect<NotSupportedException>(()=>ImageProcessor.ResizeAsync(source,dir,2,OutputFormat.Png,default,ai:new(broken)));
+    if (args.Length >= 2)
+    {
+        var model = new AiOptions(Path.GetFullPath(args[0]));
+        var alpha = await ImageProcessor.ResizeAsync(source,dir,4,OutputFormat.Png,default,ai:model);
+        var alphaPixels = await Read(alpha.Path);
+        Check(alpha is { Width:128, Height:64 } && alphaPixels.Where((_,i)=>i%4==3).All(a=>a==128)
+            && alphaPixels[2]>alphaPixels[0],"AI crop, RGB and alpha");
+        var aiRotated = await ImageProcessor.ResizeAsync(jpeg,dir,4,OutputFormat.Jpeg,default,ai:model);
+        Check(aiRotated is {Width:64, Height:128},"AI orientation and JPEG");
+        using var stop = new CancellationTokenSource();
+        await Expect<OperationCanceledException>(()=>ImageProcessor.ResizeAsync(source,dir,4,OutputFormat.Png,
+            stop.Token,new StopAtInference(stop),model));
+        Check(!Directory.EnumerateFiles(dir,"*.tmp").Any(),"AI cancellation cleanup");
+        foreach (var photo in args.Skip(1))
+        {
+            await Expect<NotSupportedException>(()=>ImageProcessor.ResizeAsync(photo,dir,4,OutputFormat.Png,default,ai:model));
+            async Task<string> Sample(uint side)
+            {
+                var path = Path.Combine(dir,$"{Guid.NewGuid():N}.png");
+                using var f = File.OpenRead(photo);
+                using var input = f.AsRandomAccessStream();
+                var d = await BitmapDecoder.CreateAsync(input);
+                // Use a common central square field of view for rectangular photos.
+                double ratio = (double)side / Math.Min(d.PixelWidth,d.PixelHeight);
+                uint sw = (uint)Math.Round(d.PixelWidth*ratio), sh = (uint)Math.Round(d.PixelHeight*ratio);
+                var data = await d.GetPixelDataAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Ignore,
+                    new BitmapTransform{ScaledHeight=sh,ScaledWidth=sw,InterpolationMode=BitmapInterpolationMode.Fant,
+                        Bounds=new BitmapBounds{X=(sw-side)/2,Y=(sh-side)/2,Width=side,Height=side}},
+                    ExifOrientationMode.RespectExifOrientation,ColorManagementMode.ColorManageToSRgb);
+                using var file = File.Create(path);
+                using var stream = file.AsRandomAccessStream();
+                var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId,stream);
+                enc.SetPixelData(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Ignore,side,side,96,96,data.DetachPixelData());
+                await enc.FlushAsync();
+                return path;
+            }
+            var small = await Sample(128);
+            var reference = await Read(await Sample(512));
+            var results = new List<byte[]>();
+            foreach (var option in new AiOptions?[]{null,model with { PreferDirectML=false }, model})
+            {
+                var timer=System.Diagnostics.Stopwatch.StartNew();
+                var outputPhoto=await ImageProcessor.ResizeAsync(small,dir,4,OutputFormat.Png,default,ai:option);
+                timer.Stop();
+                var decoded=await Read(outputPhoto.Path);
+                Check(decoded.Length==reference.Length && outputPhoto is { Width:512,Height:512 },outputPhoto.Engine);
+                results.Add(decoded);
+                double error=0;
+                for(int i=0;i<decoded.Length;i++) if(i%4!=3) error+=Math.Pow(decoded[i]-reference[i],2);
+                Console.WriteLine($"{Path.GetFileName(photo)} {outputPhoto.Engine}: {timer.Elapsed.TotalMilliseconds:F2} ms, RGB PSNR {10*Math.Log10(255d*255*512*512*3/error):F2} dB");
+            }
+            Check(!results[0].SequenceEqual(results[1]),"AI differs from conventional");
+            Check(results[1].Zip(results[2],(a,b)=>Math.Abs(a-b)).Max()<=1,"provider parity within one code value");
+            if (Environment.GetEnvironmentVariable("UPSCALER_TEST_SAMPLE") is string sample)
+                File.Copy(small,sample,false);
+        }
+    }
 }
 finally { Directory.Delete(dir,true); }
 
 sealed class CancelAtEncode(CancellationTokenSource source) : IProgress<string>
 {
     public void Report(string value) { if (value=="Encoding") source.Cancel(); }
+}
+
+sealed class StopAtInference(CancellationTokenSource source) : IProgress<string>
+{
+    public void Report(string value) { if(value.StartsWith("Running")) source.Cancel(); }
 }

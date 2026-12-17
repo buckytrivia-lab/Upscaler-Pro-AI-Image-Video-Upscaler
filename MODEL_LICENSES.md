@@ -35,3 +35,7 @@ Local nupkg bytes and SHA-256 in inventory order:
 - BuildTools 22427665 8A4264AE5B6294FBE74718F954FE276A5EE88C0DF2B2483A6E5F53CE2BE963D0
 - WinApp 60696485 85FC175F3101A4EA51E82F8EA3AF98F2AFF166F7DF0E1C82D3FE7B876B1BB6ED
 - Tensors 453618 B750243C36002A62B28B1AC5D3FBC284AD340BA1494CC36ACA110611A0B1F959
+
+## M5 distribution decision
+
+Local developer selection only. The [Qualcomm model card](https://huggingface.co/qualcomm/QuickSRNetSmall) declares BSD-3-Clause but its license section points to the original implementation. Release-specific coverage for the separately supplied data remains unresolved. Keep the graph, weights and Real-ESRGAN out of Git and MSIX. No download occurs in the app. Use the exact v0.69.0 FP32 hashes above. No new production package reference.

@@ -8,7 +8,7 @@ using Windows.Graphics.Imaging;
 namespace Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 
 public record ImageInfo(uint Width, uint Height, string Format, long Bytes, double DpiX, double DpiY);
-public record ImageResult(string Path, uint Width, uint Height);
+public record ImageResult(string Path, uint Width, uint Height, string Engine = "Conventional");
 public enum OutputFormat { Png, Jpeg }
 
 public static class ImageProcessor
@@ -65,19 +65,21 @@ public static class ImageProcessor
     }
 
     public static async Task<ImageResult> ResizeAsync(string source, string folder, int scale,
-        OutputFormat format, CancellationToken token, IProgress<string>? progress = null)
+        OutputFormat format, CancellationToken token, IProgress<string>? progress = null, AiOptions? ai = null)
     {
         if (scale is < 2 or > 4 || !Enum.IsDefined(format)) throw new ArgumentOutOfRangeException();
         await Gate.WaitAsync(token);
         try
         {
-            return await ProcessAsync(Path.GetFullPath(source), Path.GetFullPath(folder), scale, format, token, progress);
+            if (ai != null && scale != QuickModel.Scale)
+                throw new NotSupportedException("QuickSRNetSmall supports native 4× only.");
+            return await ProcessAsync(Path.GetFullPath(source), Path.GetFullPath(folder), scale, format, token, progress, ai);
         }
         finally { Gate.Release(); }
     }
 
     private static async Task<ImageResult> ProcessAsync(string source, string folder, int scale,
-        OutputFormat format, CancellationToken token, IProgress<string>? progress)
+        OutputFormat format, CancellationToken token, IProgress<string>? progress, AiOptions? ai)
     {
         if (!Directory.Exists(folder)) throw new DirectoryNotFoundException();
         using var file = File.Open(source, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -85,6 +87,8 @@ public static class ImageProcessor
         using var input = file.AsRandomAccessStream();
         var decoder = await BitmapDecoder.CreateAsync(input).AsTask(token);
         var info = Describe(decoder, file.Length);
+        if (ai != null && (info.Width > QuickModel.Input || info.Height > QuickModel.Input))
+            throw new NotSupportedException("This model accepts up to 128 × 128 before tiling. Choose conventional resizing for larger images.");
         uint w = checked(info.Width * (uint)scale), h = checked(info.Height * (uint)scale);
         long size = checked((long)w * h * 4);
         if (size > Math.Min(512L << 20, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 8))
@@ -93,7 +97,7 @@ public static class ImageProcessor
         if (!root.StartsWith(@"\\") && new DriveInfo(root).AvailableFreeSpace < size + (16L << 20))
             throw new IOException("Insufficient disk space.");
 
-        progress?.Report("Scaling");
+        progress?.Report(ai == null ? "Scaling" : "Decoding to sRGB");
         var transform = new BitmapTransform
         {
             ScaledWidth = checked(decoder.PixelWidth * (uint)scale),
@@ -101,8 +105,11 @@ public static class ImageProcessor
             InterpolationMode = BitmapInterpolationMode.Fant
         };
         var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight,
-            transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb).AsTask(token);
+            ai == null ? transform : new BitmapTransform(), ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb).AsTask(token);
         var pixels = data.DetachPixelData();
+        string engine = "Conventional";
+        if (ai != null)
+            (pixels, engine) = QuickModel.Run(ai, pixels, (int)info.Width, (int)info.Height, token, progress);
         if (pixels.LongLength != size) throw new InvalidDataException();
         bool png = format == OutputFormat.Png;
         if (!png && info.Format == "PNG")
@@ -140,7 +147,7 @@ public static class ImageProcessor
                 await check.GetPixelDataAsync().AsTask(token);
             }
 
-            var stem = Path.GetFileNameWithoutExtension(source) + $"-upscaled-{scale}x";
+            var stem = Path.GetFileNameWithoutExtension(source) + (ai == null ? $"-upscaled-{scale}x" : "-quick-sr-4x");
             var extension = png ? ".png" : ".jpg";
             for (int i = 0; ; i++)
             {
@@ -149,7 +156,7 @@ public static class ImageProcessor
                 try { File.Move(temp, target, false); }
                 catch (IOException) when (File.Exists(target) || Directory.Exists(target)) { continue; }
                 owned = false;
-                return new(target, w, h);
+                return new(target, w, h, engine);
             }
         }
         finally { if (owned) File.Delete(temp); }

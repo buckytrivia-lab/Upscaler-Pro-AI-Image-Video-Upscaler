@@ -14,6 +14,8 @@ public sealed partial class MainPage : Page
 {
     private Window _owner = null!;
     private string? _source;
+    private string? _modelPath;
+    private int _previousScale;
     private CancellationTokenSource? _active;
     private bool _closeRequested;
 
@@ -61,6 +63,30 @@ public sealed partial class MainPage : Page
         });
     }
 
+    private async void ChooseModel(object sender, RoutedEventArgs e)
+    {
+        await RunAsync(async token =>
+        {
+            var picker = new FileOpenPicker();
+            Attach(picker);
+            picker.FileTypeFilter.Add(".onnx");
+            var file = await picker.PickSingleFileAsync().AsTask(token);
+            if (file is null) return;
+            _modelPath = file.Path;
+            UseAi.IsChecked = true;
+            Status.Text = $"{file.Name} selected. Model and weights will be verified before use.";
+        });
+    }
+
+    private void ModeChanged(object sender, RoutedEventArgs e)
+    {
+        bool ai = UseAi.IsChecked == true;
+        if (ai) _previousScale = ScaleChoice.SelectedIndex;
+        ScaleChoice.SelectedIndex = ai ? 2 : _previousScale;
+        ScaleChoice.IsEnabled = !ai;
+        CpuOnly.Visibility = ai ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private async void Resize(object sender, RoutedEventArgs e)
     {
         if (_source is not string path) return;
@@ -77,8 +103,13 @@ public sealed partial class MainPage : Page
             Cancel.Visibility = Visibility.Visible;
             Cancel.Focus(FocusState.Programmatic);
             Status.Text = "Resizing…";
-            var result = await Task.Run(() => ImageProcessor.ResizeAsync(path, destination, scale, format, token), token);
-            Status.Text = $"Saved {result.Width} × {result.Height} to {result.Path}";
+            var ai = UseAi.IsChecked == true && _modelPath != null ? new AiOptions(_modelPath, CpuOnly.IsChecked != true) : null;
+            var progress = new Progress<string>(message =>
+            {
+                if (_active?.Token == token && !token.IsCancellationRequested) Status.Text = message;
+            });
+            var result = await Task.Run(() => ImageProcessor.ResizeAsync(path, destination, scale, format, token, progress, ai), token);
+            Status.Text = $"{result.Engine} · Saved {result.Width} × {result.Height} to {result.Path}";
         });
     }
 
@@ -90,9 +121,12 @@ public sealed partial class MainPage : Page
         using var operation = new CancellationTokenSource();
         _active = operation;
         Choose.IsEnabled = ScaleChoice.IsEnabled = Format.IsEnabled = Export.IsEnabled = false;
+        ModelButton.IsEnabled = UseAi.IsEnabled = CpuOnly.IsEnabled = false;
         Status.Text = "";
         try { await work(operation.Token); }
         catch (OperationCanceledException) { Status.Text = "Cancelled."; }
+        catch (Microsoft.ML.OnnxRuntime.OnnxRuntimeException) { Status.Text = "AI inference failed. Check the model or choose conventional resizing."; }
+        catch (FileNotFoundException) { Status.Text = "Check the source image and, for AI, keep quicksrnetsmall.data beside the model."; }
         catch (NotSupportedException ex) { Status.Text = ex.Message; }
         catch (OutOfMemoryException) { Status.Text = "Insufficient memory. Try a smaller image or scale."; }
         catch (UnauthorizedAccessException) { Status.Text = "Access denied. Choose a readable image and writable folder."; }
@@ -101,7 +135,9 @@ public sealed partial class MainPage : Page
         finally
         {
             Cancel.Visibility = Visibility.Collapsed;
-            Choose.IsEnabled = ScaleChoice.IsEnabled = Format.IsEnabled = true;
+            Choose.IsEnabled = ModelButton.IsEnabled = CpuOnly.IsEnabled = Format.IsEnabled = true;
+            UseAi.IsEnabled = _modelPath != null;
+            ScaleChoice.IsEnabled = UseAi.IsChecked != true;
             Export.IsEnabled = _source is not null;
             _active = null;
             if (_closeRequested) _owner.Close();
