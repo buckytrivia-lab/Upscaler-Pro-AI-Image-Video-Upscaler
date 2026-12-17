@@ -1,6 +1,6 @@
 # Upscaler Pro – AI Image & Video Upscaler
 
-Private Windows 11 desktop project for offline image and video super-resolution. M5 supports conventional single-image resizing and local QuickSRNetSmall 4× inference with separately supplied development files. Video and tiling are pending.
+Private Windows 11 desktop project for offline image and video super-resolution. Home and Image upscaler support one image at a time. Choose or drop a PNG or JPEG. After exporting, drag the divider to compare the source and saved result. Recent opens one of the last three outputs from this session as a new source. The top-right gear changes appearance for the session. Video and Queue are unavailable layouts. Tiling is pending.
 
 For AI, choose a still image up to 128 × 128, then select quicksrnetsmall.onnx from the FP32 v0.69.0 export with quicksrnetsmall.data alongside it. Both hashes must match MODEL_LICENSES.md. The selection lasts for the current session. Select CPU explicitly or let the app attempt DirectML with CPU fallback. Clear the AI checkbox for conventional resizing. AI-generated details may differ from the original.
 

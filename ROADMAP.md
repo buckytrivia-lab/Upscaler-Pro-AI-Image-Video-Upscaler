@@ -1,6 +1,6 @@
 # Delivery gates
 
-Proceed in numerical order. Each milestone depends on the previous gate. Changes require approval. Current authorization ends at M4. All unlisted progress is pending.
+Approved sequence after M5 is M7A, M6, remaining M7, then M8. Stop at every checkpoint for the user's Git commit and verified push. No M9 authorization. All unlisted progress is pending.
 
 | Milestone | Acceptance criteria |
 |---|---|
@@ -9,6 +9,7 @@ Proceed in numerical order. Each milestone depends on the previous gate. Changes
 | M3 Model | Test General x4v3 first. Verify provenance, separate code and weight rights, actual inference, memory, speed and visual quality against a baseline. Select only a technically and legally supported candidate. |
 | M4 Native images | Test picker integration, metadata, decode, aspect-preserving conventional resize, orientation, alpha and supported encoders. Verify reopened output, collisions, cancellation, cleanup, invalid inputs and source integrity with focused tests and both builds. |
 | M5 AI images | Run selected model offline end-to-end with tested preprocessing and output fidelity. Distinguish AI and conventional modes, report fallback and handle cancellation. |
+| M7A Mockup layouts | Reproduce the four layouts in native WinUI, keep working single-image exports connected, expose top-right settings, gate unavailable features and verify packaged navigation and image export. |
 | M6 Memory | Compare three tile sizes and overlaps against untiled results. Check seams, peak/retained memory, device loss and exhaustion recovery under repeated jobs. |
 | M7 Image UI | Validate Home and image workspace against references with picker/drop, duplicate handling, real aligned previews, zoom, divider, stale-request cancellation and selected/all actions. Gate unavailable features. |
 | M8 Native video | Stream bounded decode and encode, validate metadata, timing, supported codecs, audio and published files. Exercise cancellation and unsupported HDR/depth. |
@@ -45,4 +46,13 @@ Proceed in numerical order. Each milestone depends on the previous gate. Changes
 - Debug and Release x64 builds passed, zero errors and warnings. Initial incremental Release activation opened but first use crashed with WER 80070002 and stale deployment dependency metadata. Rebuilt Release and verified the ONNX entry in the deployed .deps.json.
 - Automated regression passed with 26 checks per photo run including the original 13 checks. See PERFORMANCE.md for both comparisons.
 - Packaged deployment and interactive startup verified in Debug and Release. Release image, model and destination pickers worked. DirectML and CPU each produced a separate 512² PNG from the same 128² input. Reopened the GPU image. Hardware fault injection, larger inputs and repeated-job memory testing remain for M6. User acceptance pending.
-- Git commit pending. Remote push pending. Suggested commit: Integrate verified local QuickSRNetSmall 4x image inference with DirectML and CPU. Stop before M6 until the user commits and pushes.
+- M5 committed as cc375a7. Verified the local commit and GitHub feature branch were identical before M7A.
+
+## M7A checkpoint — 2026-12-17
+
+- Implementation complete for mockup layouts. Native orange-accented shell, theme dialog, illustrated Home, real session recents, single-image workspace, post-export divider and unavailable video/queue views. No fabricated items. Preserve individual row X for M11.
+- Visual Studio MSBuild x64 Debug and Release succeeded with zero errors and warnings. Both source manifests parsed. No package identity or publisher changes.
+- Automated image regression passed 26 checks using the local QuickSRNetSmall files and planet.jpg. No weights added.
+- Packaged deployment, startup and functional checks passed. Debug exercised all four layouts, Light preview and Cancel, model and image selection, and DirectML 128² to 512² PNG. An intermediate theme resource change broke startup and was corrected. Final Release exercised native image and destination selection, conventional 3× to 384² PNG, comparison drag from 50 to 68 and Recent. The final status bar and grip refinements were exercised in Release.
+- Pending manual checks include user acceptance, high contrast, DPI matrix, narrow window behavior, drag-and-drop and full keyboard traversal. Appearance is session-only. Pre-export preview and multiple sources remain in the second M7 phase.
+- Commit pending. Push pending. Suggested commit: M7A: Build mockup-based WinUI shell and connect image export comparison. Stop before M6 until GitHub synchronization is verified.

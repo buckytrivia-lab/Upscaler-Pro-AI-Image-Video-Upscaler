@@ -59,3 +59,11 @@ ImageProcessor accepts optional AiOptions and shares its single-job gate, decode
 Decode orientation-correct straight BGRA in sRGB, convert RGB to normalized NCHW, replicate right/bottom edges up to 128², run native 4×, crop to oriented dimensions times four, reject nonfinite values, clamp and round. Replicate alpha separately without neural interpolation. Transparent edges and hidden RGB need further inspection. Larger inputs use conventional scaling until M6. No automatic substitution of conventional output for AI.
 
 DirectML adapter 0 uses sequential execution with implicit CPU fallback disabled. On provider errors dispose the session and explicitly retry CPU unless cancelled. Cancellation signals RunOptions and checks conversion and publication boundaries. UI reports processing stages and final engine. One session per export in M5. Measure reuse and memory in M6.
+
+## M7A shell and mockup implementation
+
+Native NavigationView and TitleBar host four reference layouts. XAML theme dictionaries provide shared surfaces and local control-state brushes. The gear previews Light, Dark and System for this session. Save keeps the selection until exit, Cancel reverts it and Reset selects System. Persistent settings remain M12.
+
+Home uses decorative vector artwork and up to three real session exports. One source is active at a time. The image workspace uses the existing M5 processor and compares the original with the decoded published file using a clipped layer and keyboard-accessible slider. Changing source, scale, format or model clears the comparison. Pre-export inference, zoom/pan, multiple images and batch controls remain for M7 after M6.
+
+Video and Queue are unavailable views, with no fake jobs or model results. Implement the final right-edge X on every real row at M11, after other actions, with the cancellation and media safety rules above.
