@@ -6,7 +6,7 @@ This section supersedes conflicting historical notes below. All user-facing imag
 
 Use pinned v0.69.0 package resources, no network. Resolve the chosen graph and external weights into versioned LocalCache/Models storage on demand. Reuse valid copies and repair missing or damaged files via exclusive temporary writes and atomic moves. Validate file lengths, SHA-256 and tensor contract before inference. An invalid package and invalid cache require repair. No file picker or user runtime configuration.
 
-Apply limited RGB edge-preserving smoothing before inference for coarse baseline JPEG quantization tables. This reduces block artifacts at the cost of some texture. Never alter the comparison original. Native 4× output is coverage-averaged for 2× and 3×. Up to 128² per source until C. Settings is a gear plus text above Enhancement on image and video pages. Phase B persists General settings and shows Save to before export. Phase D adds pre-export previews and inspection modes. Ship Compare and the rightmost X with the first rows in each workspace.
+Apply limited RGB edge-preserving smoothing before inference for coarse baseline JPEG quantization tables. This reduces block artifacts at the cost of some texture. Never alter the comparison original. Native 4× output is coverage-averaged for 2× and 3×. Up to 128² per source until C. Settings is a gear plus text above Enhancement on image and video pages. Phase B persists General settings and shows Save to before export. The redesign before C supplies completed-output inspection. Phase D adds on-demand previews. Ship Compare and the rightmost X with the first rows in each workspace.
 
 ## Baseline and boundaries
 
@@ -75,3 +75,11 @@ Native NavigationView and TitleBar host four reference layouts. XAML theme dicti
 Home uses decorative vector artwork and up to three real session exports. One source is active at a time. The image workspace uses the existing M5 processor and compares the original with the decoded published file using a clipped layer and keyboard-accessible slider. Changing source, scale, format or model clears the comparison. Pre-export inference, zoom/pan, multiple images and batch controls remain for M7 after M6.
 
 Video and Queue are unavailable in this baseline. The approved two-workspace contract above governs future changes.
+
+## Two-workspace implementation before Phase C
+
+The latest redesign moves the shell, queues and saved-result comparison ahead of tiling. MainPage owns the two lists, independent destinations, recursion flags and scale choices. BatchScheduler serializes a snapshot of waiting entries. Model, format, scale and destination are captured separately as each job begins. Newly appended or retried items wait for the next start. Clear all detaches inactive entries only. Active X requests cancellation and waits for the processor to finish cleanup. Successful publication wins a cancellation race.
+
+MediaImport enumerates folders off the UI thread, skips directory links and deduplicates normalized paths case-insensitively per workspace. A bounded channel holds up to 16 pending rows. Thumbnail requests are limited to three concurrently. Windows file properties supply video dimensions and duration when readable. Video export and comparison stay unavailable. Per-item bars indicate active work with actual stage labels. Batch progress counts settled jobs, including failures and cancellations, and makes no throughput prediction.
+
+ComparisonWindow opens unchanged source and saved files without inference. Slider and Side-by-side share zoom and offsets. Detail selects 200% output inspection. No preview is offered before completion. Preserve this distinction until Phase D.

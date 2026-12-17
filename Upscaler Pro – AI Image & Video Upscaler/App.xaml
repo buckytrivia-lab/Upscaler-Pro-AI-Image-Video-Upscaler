@@ -12,11 +12,11 @@
             </ResourceDictionary.MergedDictionaries>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
-                    <SolidColorBrush x:Key="ShellBrush" Color="#1D1B19" />
-                    <SolidColorBrush x:Key="PageSurface" Color="#211E1B" />
-                    <SolidColorBrush x:Key="PanelBrush" Color="#27231F" />
-                    <SolidColorBrush x:Key="PanelLine" Color="#3B352F" />
-                    <SolidColorBrush x:Key="Muted" Color="#B9AEA3" />
+                    <SolidColorBrush x:Key="ShellBrush" Color="#171719" />
+                    <SolidColorBrush x:Key="PageSurface" Color="#121214" />
+                    <SolidColorBrush x:Key="PanelBrush" Color="#202022" />
+                    <SolidColorBrush x:Key="PanelLine" Color="#38383A" />
+                    <SolidColorBrush x:Key="Muted" Color="#C8C8CD" />
                     <SolidColorBrush x:Key="Orange" Color="#FF801D" />
                     <SolidColorBrush x:Key="OnOrange" Color="#19130F" />
                     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF801D" />

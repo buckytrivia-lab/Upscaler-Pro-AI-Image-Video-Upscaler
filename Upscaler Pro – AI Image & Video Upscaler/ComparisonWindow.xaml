@@ -1,0 +1,37 @@
+<Window x:Class="Upscaler_Pro___AI_Image___Video_Upscaler.ComparisonWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid x:Name="Surface" Background="{ThemeResource PageSurface}" Padding="12" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <ComboBox x:Name="Mode" SelectedIndex="0" SelectionChanged="ChangeMode" AutomationProperties.Name="Comparison mode">
+                    <ComboBoxItem Content="Slider"/><ComboBoxItem Content="Side-by-side"/>
+                </ComboBox>
+                <ToggleButton x:Name="Detail" Content="Detail mode" Click="Inspect" ToolTipService.ToolTip="Inspect output at 200%"/>
+                <Button Content="Fit" Click="Fit"/>
+                <Button Content="100%" Click="Actual"/>
+                <Button Content="−" AutomationProperties.Name="Zoom out" Click="ZoomOut"/>
+                <Button Content="+" AutomationProperties.Name="Zoom in" Click="ZoomIn"/>
+                <Button Content="Fullscreen" Click="Full"/>
+                <TextBlock x:Name="Factor" VerticalAlignment="Center"/>
+            </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="12">
+            <TextBlock x:Name="Before" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Grid.Column="1" x:Name="After" TextTrimming="CharacterEllipsis"/>
+        </Grid>
+        <Grid Grid.Row="2" x:Name="Stage" Background="{ThemeResource ShellBrush}" SizeChanged="ResizeStage"
+            PointerPressed="Down" PointerMoved="MovePointer" PointerReleased="Up" PointerCaptureLost="Up"
+            PointerWheelChanged="Wheel" IsTabStop="True" KeyDown="PanKey">
+            <Canvas x:Name="Left"><Image x:Name="Original" Stretch="Fill"/></Canvas>
+            <Canvas x:Name="Right"><Image x:Name="Enhanced" Stretch="Fill"/></Canvas>
+            <Border x:Name="Divider" Width="3" Background="{ThemeResource Orange}" HorizontalAlignment="Left">
+                <Border VerticalAlignment="Center" Width="3" Height="42" Background="{ThemeResource Muted}"/>
+            </Border>
+        </Grid>
+        <StackPanel Grid.Row="3">
+            <Slider x:Name="Split" Minimum="0" Maximum="100" Value="50" ValueChanged="Slide" AutomationProperties.Name="Comparison divider"/>
+            <TextBlock x:Name="Engine" TextWrapping="Wrap"/>
+        </StackPanel>
+    </Grid>
+</Window>

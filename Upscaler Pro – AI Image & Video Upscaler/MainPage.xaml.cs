@@ -1,15 +1,18 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Xaml.Media.Imaging;
-using Microsoft.UI.Xaml.Controls.Primitives;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Channels;
+using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
-using Windows.Foundation;
-using System;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
+using Windows.Storage.FileProperties;
 using Windows.Storage.Pickers;
 using Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 
@@ -17,333 +20,456 @@ namespace Upscaler_Pro___AI_Image___Video_Upscaler;
 
 public sealed partial class MainPage : Page
 {
-    private Window _owner = null!;
-    private string? _source;
-    private int _scale = 4;
-    private CancellationTokenSource? _active;
-    private bool _closeRequested;
-
-    private ImageInfo? _info;
-    public MainPage()
+    private sealed class Workspace(bool video)
     {
-        InitializeComponent();
-        Status.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) =>
-        {
-            Status.Visibility = string.IsNullOrEmpty(Status.Text) ? Visibility.Collapsed : Visibility.Visible;
-            ToolTipService.SetToolTip(Status, Status.Text);
-        });
-        Nav.SelectedItem = Nav.MenuItems[0];
+        internal bool Video => video;
+        internal readonly List<MediaJob> Items = [];
+        internal readonly HashSet<string> Paths = new(StringComparer.OrdinalIgnoreCase);
+        internal string? Folder;
+        internal string Message = "";
+        internal bool Recursive;
+        internal int Scale = 4;
+        internal CancellationTokenSource? Import;
+        internal string[] Extensions => Video ? MediaImport.Videos : MediaImport.Images;
     }
 
-    private void Navigate(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
-    {
-        if (args.SelectedItem is not NavigationViewItem item || Home is null) return;
-        var tag = (string)item.Tag;
-        Home.Visibility = tag == "0" ? Visibility.Visible : Visibility.Collapsed;
-        Workspace.Visibility = tag == "1" ? Visibility.Visible : Visibility.Collapsed;
-        Video.Visibility = tag == "2" ? Visibility.Visible : Visibility.Collapsed;
-        QueueView.Visibility = tag == "3" ? Visibility.Visible : Visibility.Collapsed;
-        Heading.Text = tag == "0" ? "Upscale with AI" : (string)item.Content;
-        Subtitle.Text = tag switch
-        {
-            "1" => Compare.Visibility == Visibility.Visible ? "Drag the divider to compare before and after." : "Choose an image to upscale. Compare it after exporting.",
-            "2" => "Video processing is not available yet.",
-            "3" => "0 jobs",
-            _ => "Enlarge your images locally on this PC."
-        };
-        Status.Text = "";
-        Viewport.ChangeView(null, 0, null);
-    }
+    private readonly Workspace images = new(false), videos = new(true);
+    private readonly BatchScheduler scheduler = new();
+    private readonly SemaphoreSlim thumbnails = new(3);
+    private readonly Dictionary<MediaJob, ComparisonWindow> comparisons = [];
+    private Workspace page = null!;
+    private MainWindow host = null!;
+    private bool closing;
 
-    private void Adapt(object sender, SizeChangedEventArgs e)
-    {
-        var width = e.NewSize.Width;
-        void Arrange(Grid layout, FrameworkElement side, bool narrow)
-        {
-            Grid.SetRow(side, narrow ? 1 : 0);
-            Grid.SetColumn(side, narrow ? 0 : 1);
-            layout.RowSpacing = narrow ? 16 : 0;
-            layout.ColumnSpacing = narrow ? 0 : 20;
-            layout.ColumnDefinitions[1].Width = narrow ? new GridLength(0) :
-                layout == Features ? new GridLength(1, GridUnitType.Star) : new GridLength(340);
-        }
-        Arrange(Features, MovieCard, width < 660);
-        Arrange(Workspace, Controls, width < 750);
-        Arrange(Video, VideoControls, width < 750);
-        Arrange(Jobs, JobControls, width < 750);
-        DropHint.Visibility = MovieDrop.Visibility = width < 320 ? Visibility.Collapsed : Visibility.Visible;
-        double available = width < 660 ? width : (width - 20) / 2;
-        PhotoCard.MinHeight = MovieCard.MinHeight = Math.Clamp(available * 1.07, 360, Math.Max(440, ActualHeight - 240));
-        Stage.Height = Math.Clamp((width < 750 ? width : width - 360) * .56, 210, 540);
-        Nav.IsPaneToggleButtonVisible = Nav.DisplayMode != NavigationViewDisplayMode.Expanded;
-    }
-
-    private void Slide(object sender, RangeBaseValueChangedEventArgs e) => UpdateDivider();
-    private void StageChanged(object sender, SizeChangedEventArgs e) => UpdateDivider();
-    private void UpdateDivider()
-    {
-        if (Position == null || Stage.ActualWidth < 2) return;
-        double x = 14 + Math.Max(0, Stage.ActualWidth - 30) * Position.Value / 100;
-        Grip.Margin = new Thickness(x - 14, 0, 0, 0);
-        Slice.Rect = new Rect(x, 0, Stage.ActualWidth - x, Stage.ActualHeight);
-        Divider.Margin = new Thickness(x, 0, 0, 0);
-    }
-
-    private void OutputChanged(object sender, SelectionChangedEventArgs e) => ResetResult();
-    private void ModelChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (ModelHint == null) return;
-        ModelHint.Text = Model.SelectedIndex == 1 ? "Lightweight AI for quicker processing." : "Local AI for detailed photos and graphics.";
-        ResetResult();
-    }
-    private void SelectScale(object sender, RoutedEventArgs e) => SetScale(Grid.GetColumn((ToggleButton)sender) + 2);
-    private void SetScale(int value)
-    {
-        foreach (ToggleButton choice in ScaleChoice.Children)
-            choice.IsChecked = Grid.GetColumn(choice) + 2 == value;
-        if (_scale == value) return;
-        _scale = value;
-        ResetResult();
-    }
-    private void ResetResult()
-    {
-        if (_info == null) return;
-        Compare.Visibility = Enhanced.Visibility = Visibility.Collapsed;
-        Enhanced.Source = null;
-        OpenFolder.Visibility = Visibility.Collapsed;
-        Status.Text = "";
-        Resolution.Visibility = Visibility.Visible;
-        Resolution.Text = $"{_info.Width * _scale} × {_info.Height * _scale} pixels";
-        Subtitle.Text = _info.Width > 128 || _info.Height > 128 ? "Choose an image up to 128 × 128 for AI processing." : "Upscale the image to compare before and after.";
-    }
-
-    private void DragImage(object sender, DragEventArgs e)
-    {
-        e.AcceptedOperation = _active == null && e.DataView.Contains(StandardDataFormats.StorageItems)
-            ? DataPackageOperation.Copy : DataPackageOperation.None;
-    }
-
-    private async void DropImage(object sender, DragEventArgs e)
-    {
-        var data = e.DataView;
-        var deferral = e.GetDeferral();
-        try
-        {
-            await RunAsync(async token =>
-            {
-                var items = await data.GetStorageItemsAsync().AsTask(token);
-                if (items.Count != 1 || items[0] is not StorageFile file)
-                    throw new NotSupportedException("Drop one PNG or JPEG at a time.");
-                await LoadImage(file.Path, token);
-            });
-        }
-        finally { deferral.Complete(); }
-    }
-
-    private static async Task<BitmapImage> Preview(string path, uint width, uint height, CancellationToken token)
-    {
-        using var file = File.OpenRead(path);
-        using var stream = file.AsRandomAccessStream();
-        var image = new BitmapImage();
-        if (width >= height) image.DecodePixelWidth = (int)Math.Min(width, 1280u);
-        else image.DecodePixelHeight = (int)Math.Min(height, 1280u);
-        await image.SetSourceAsync(stream).AsTask(token);
-        return image;
-    }
-
-    private async Task LoadImage(string path, CancellationToken token)
-    {
-        var info = await Task.Run(() => ImageProcessor.InspectAsync(path, token), token);
-        var image = await Preview(path, info.Width, info.Height, token);
-        _source = path;
-        _info = info;
-        Original.Source = Thumb.Source = image;
-        Before.Text = $"Original · {info.Width}×{info.Height}";
-        BeforeBadge.Visibility = Thumbnail.Visibility = Visibility.Visible;
-        Prompt.Visibility = Visibility.Collapsed;
-        Replace.Content = "+  Change image";
-        Details.Text = $"{Path.GetFileName(path)}  ·  {info.Format}  ·  {info.Width} × {info.Height}  ·  {info.Bytes:N0} bytes";
-        ToolTipService.SetToolTip(Details, path);
-        Nav.SelectedItem = Nav.MenuItems[1];
-        ResetResult();
-    }
+    public MainPage() => InitializeComponent();
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        _owner = (Window)e.Parameter;
-        RefreshPaths();
-        _owner.AppWindow.Closing += OnClosing;
+        host = (MainWindow)e.Parameter;
+        host.AppWindow.Closing += Closing;
+        Nav.SelectedItem = Nav.MenuItems[0];
+        if (page == null) Select(images);
     }
 
-    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    private void Closing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
     {
-        _owner.AppWindow.Closing -= OnClosing;
-        base.OnNavigatedFrom(e);
+        foreach (var window in comparisons.Values.ToArray()) window.Close();
+        if (!scheduler.Busy && images.Import == null && videos.Import == null) return;
+        args.Cancel = closing = true;
+        scheduler.PauseRequested = true;
+        scheduler.CancelCurrent();
+        images.Import?.Cancel();
+        videos.Import?.Cancel();
     }
 
-    private void OnClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
+    private void Navigate(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (_active is null) return;
-        args.Cancel = true;
-        _closeRequested = true;
-        _active.Cancel();
+        if (host != null) Select(args.SelectedItem == Nav.MenuItems[1] ? videos : images);
     }
 
-    private void Attach(object picker) =>
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(_owner));
-
-    private async void ChooseImage(object sender, RoutedEventArgs e)
+    private void Select(Workspace target)
     {
-        await RunAsync(async token =>
+        if (page != null) page.Recursive = Recursive.IsChecked == true;
+        page = target;
+        // Use WinUI's native item vector. A managed generic ItemsSource required
+        // reflection-based collection projections missing from trimmed packages.
+        Files.Items.Clear();
+        foreach (var job in page.Items) Files.Items.Add(job);
+        Recursive.IsChecked = page.Recursive;
+        Heading.Text = page.Video ? "Video Upscale" : "Image Upscale";
+        HeadingIcon.Symbol = page.Video ? Symbol.Video : Symbol.Pictures;
+        Hint.Visibility = Visible(page.Video);
+        Hint.Text = "Inspect video files. AI video processing is unavailable.";
+        Add.Content = page.Video ? "＋ Add videos" : "＋ Add images";
+        Empty.Text = page.Video ? "Drop videos or folders here" : "Drop PNG or JPEG images or folders here · Maximum 128 × 128";
+        Model.Visibility = Format.Visibility = Visible(!page.Video);
+        VideoModel.Visibility = VideoFormat.Visibility = Visible(page.Video);
+        OutputNote.Text = page.Video ? "Video export is unavailable." :
+            "8-bit sRGB · 96 DPI · Metadata omitted. Keep transparency with PNG. Existing files are preserved.";
+        DisplayScale();
+        Refresh();
+    }
+
+    private static Visibility Visible(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
+    private void LayoutChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (Panel == null) return;
+        bool stack = e.NewSize.Width < 720;
+        Grid.SetRow(Panel, stack ? 1 : 0);
+        Grid.SetColumn(Panel, stack ? 0 : 1);
+        Side.Width = new GridLength(stack ? 0 : 340);
+        Lower.Height = stack ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+    }
+
+    private bool wideList;
+    private void ListSize(object sender, SizeChangedEventArgs e)
+    {
+        wideList = e.NewSize.Width >= 760;
+        UpdateHeadings();
+    }
+
+    private void UpdateHeadings() => ColumnHeadings.Visibility = Visible(wideList && Files.Items.Count > 0);
+
+    private void RowSize(object sender, SizeChangedEventArgs e)
+    {
+        var row = (Grid)sender;
+        bool narrow = e.NewSize.Width < 742;
+        var metadata = (Grid)row.FindName("Metadata");
+        Grid.SetRow(metadata, narrow ? 1 : 0);
+        Grid.SetColumn(metadata, narrow ? 0 : 2);
+        Grid.SetColumnSpan(metadata, narrow ? 6 : 1);
+        row.ColumnDefinitions[2].Width = new GridLength(narrow ? 0 : 364);
+        row.ColumnDefinitions[0].Width = new GridLength(e.NewSize.Width < 420 ? 0 : 76);
+        ((FrameworkElement)row.FindName("Photo")).Visibility = Visible(e.NewSize.Width >= 420);
+        ((FrameworkElement)row.FindName("LocalHeadings")).Visibility = Visible(narrow);
+        row.RowSpacing = narrow ? 8 : 0;
+    }
+
+    private void Refresh()
+    {
+        if (closing && !scheduler.Busy && images.Import == null && videos.Import == null)
         {
-            var picker = new FileOpenPicker();
-            Attach(picker);
-            foreach (var ext in new[] { ".png", ".jpg", ".jpeg" }) picker.FileTypeFilter.Add(ext);
-            var file = await picker.PickSingleFileAsync().AsTask(token);
-            if (file is null) return;
-            await LoadImage(file.Path, token);
-        });
-    }
-
-    private MainWindow Host => (MainWindow)_owner;
-    private string? _imageFolder, _videoFolder, _savedFolder;
-
-    private void RefreshPaths()
-    {
-        void Show(TextBlock label, HyperlinkButton reset, string? folder)
-        {
-            string path = folder ?? Host.Destination;
-            label.Text = path == "" ? "Choose an output folder" : path;
-            ToolTipService.SetToolTip(label, label.Text);
-            reset.Visibility = folder == null ? Visibility.Collapsed : Visibility.Visible;
+            host.Close();
+            return;
         }
-        Show(ImagePath, ImageReset, _imageFolder);
-        Show(VideoPath, VideoReset, _videoFolder);
+        var items = page.Items;
+        int waiting = items.Count(j => j.State == JobState.Waiting);
+        int complete = items.Count(j => j.Ready);
+        bool running = scheduler.Busy && !page.Video;
+        int processing = items.Count(j => j.State == JobState.Processing);
+        int failed = items.Count(j => j.State == JobState.Failed);
+        int unsupported = items.Count(j => j.State == JobState.Unsupported);
+        var counts = new List<string> { items.Count == 1 ? "1 file" : $"{items.Count} files" };
+        if (complete > 0) counts.Add($"{complete} completed");
+        if (processing > 0) counts.Add($"{processing} processing");
+        if (waiting > 0) counts.Add($"{waiting} queued");
+        if (failed > 0) counts.Add($"{failed} failed");
+        if (unsupported > 0) counts.Add(page.Video ? $"{unsupported} unavailable" : $"{unsupported} too large (max 128 × 128)");
+        Summary.Text = string.Join("  ·  ", counts);
+        Empty.Visibility = Visible(items.Count == 0);
+        UpdateHeadings();
+        Add.IsEnabled = Folder.IsEnabled = Recursive.IsEnabled = page.Import == null;
+        StopImport.Visibility = Visible(page.Import != null);
+        Clear.IsEnabled = page.Import == null && items.Any(j => j.State != JobState.Processing);
+        Start.Content = page.Video ? "Upscale videos" : scheduler.PauseRequested && !running ? "Resume images" : "▷  Upscale images";
+        Start.IsEnabled = !page.Video && !running && waiting > 0 && page.Import == null;
+        Pause.Visibility = Visible(running);
+        Pause.Content = scheduler.PauseRequested ? "Keep processing" : "Pause after current";
+        Overall.Visibility = Visible(!page.Video && scheduler.Busy);
+        OverallBar.Maximum = Math.Max(1, scheduler.Total);
+        OverallBar.Value = scheduler.Settled;
+        BatchCount.Text = $"{scheduler.Settled} of {scheduler.Total} jobs finished" +
+            (scheduler.PauseRequested ? running ? " · Pausing" : " · Paused" : "");
+        Status.Text = page.Message;
+        ToolTipService.SetToolTip(Status, page.Message);
+        string path = page.Folder ?? host.Destination;
+        Destination.Text = path.Length > 0 ? path : "Choose a folder";
+        ToolTipService.SetToolTip(Destination, Destination.Text);
+        ResetFolder.Visibility = Visible(page.Folder != null);
     }
 
-    private async void ShowSettings(object sender, RoutedEventArgs e)
+    private void DisplayScale()
     {
-        if (_active == null && await Host.SettingsAsync()) RefreshPaths();
+        foreach (ToggleButton button in Scales.Children)
+            button.IsChecked = Grid.GetColumn(button) + 2 == page.Scale;
     }
 
-    private void SetDestination(object sender, string? folder)
+    private void ScaleClick(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).Tag is "Image") _imageFolder = folder;
-        else _videoFolder = folder;
-        RefreshPaths();
+        page.Scale = Grid.GetColumn((ToggleButton)sender) + 2;
+        DisplayScale();
+        foreach (var job in page.Items.Where(j => j.State is JobState.Waiting or JobState.Unsupported))
+        {
+            job.Scale = page.Scale;
+            job.Update(job.State, job.Label);
+        }
+    }
+
+    private async void Settings(object sender, RoutedEventArgs e)
+    {
+        if (await host.SettingsAsync()) Refresh();
+    }
+
+    private async void Browse(object sender, RoutedEventArgs e)
+    {
+        var target = page;
+        try
+        {
+            if (await host.BrowseAsync() is not string path) return;
+            target.Folder = await Task.Run(() => OutputFolder.Validate(path));
+            target.Message = "";
+        }
+        catch (Exception) { target.Message = "Choose an available, writable folder."; }
+        Refresh();
     }
 
     private void UseDefault(object sender, RoutedEventArgs e)
     {
-        if (_active == null) SetDestination(sender, null);
+        page.Folder = null;
+        Refresh();
     }
 
-    private async void BrowseDestination(object sender, RoutedEventArgs e)
+    private async void PickFiles(object sender, RoutedEventArgs e)
     {
-        await RunAsync(async token =>
-        {
-            if (await Host.BrowseAsync() is not string path) return;
-            var folder = await Task.Run(() => OutputFolder.Validate(path), token);
-            token.ThrowIfCancellationRequested();
-            SetDestination(sender, folder);
-        });
-    }
-
-    private async void OpenSaved(object sender, RoutedEventArgs e)
-    {
-        if (_savedFolder == null) return;
+        var target = page;
         try
         {
-            if (await Windows.System.Launcher.LaunchFolderAsync(await StorageFolder.GetFolderFromPathAsync(_savedFolder))) return;
+            var picker = new FileOpenPicker();
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(host));
+            foreach (string ext in target.Extensions) picker.FileTypeFilter.Add(ext);
+            var files = await picker.PickMultipleFilesAsync();
+            if (files.Count > 0) await Import(target, files.Select(f => f.Path).ToArray());
         }
-        catch (Exception) { }
-        Status.Text = "Could not open the saved output folder. Check that it still exists.";
+        catch (Exception) { target.Message = "Could not import files. Try dropping local files here."; Refresh(); }
     }
 
-    private async void Resize(object sender, RoutedEventArgs e)
+    private async void PickFolder(object sender, RoutedEventArgs e)
     {
-        if (_source is not string path) return;
-        await RunAsync(async token =>
+        var target = page;
+        try
         {
-            string selected = _imageFolder ?? Host.Destination;
-            bool useDefault = _imageFolder == null && Host.Preferences.Folder == "";
-            string destination = await Task.Run(() => OutputFolder.Validate(selected, useDefault), token);
-            int scale = _scale;
-            var kind = Model.SelectedIndex == 1 ? Enhancement.Fast : Enhancement.General;
-            var format = Format.SelectedIndex == 0 ? OutputFormat.Png : OutputFormat.Jpeg;
-            Cancel.Visibility = Visibility.Visible;
-            Cancel.Focus(FocusState.Programmatic);
-            Status.Text = "Preparing local AI…";
-            var progress = new Progress<string>(message =>
-            {
-                if (_active?.Token == token && !token.IsCancellationRequested) Status.Text = message;
-            });
-            var result = await Task.Run(() => ImageProcessor.UpscaleAsync(path, destination, scale, format, token, kind, progress), token);
-            _savedFolder = Path.GetDirectoryName(result.Path);
-            ToolTipService.SetToolTip(OpenFolder, _savedFolder);
-            OpenFolder.Visibility = Visibility.Visible;
-            var recent = new Button { Content = $"{Path.GetFileName(result.Path)}   ·   {scale}×   ·   {result.Engine}",
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
-            ToolTipService.SetToolTip(recent, result.Path);
-            recent.Click += async (_, _) => await RunAsync(t => LoadImage(result.Path, t));
-            Recent.Children.Insert(0, recent);
-            if (Recent.Children.Count > 3) Recent.Children.RemoveAt(3);
-            EmptyRecent.Visibility = Visibility.Collapsed;
-            Cancel.Visibility = Visibility.Collapsed;
+            if (await host.BrowseAsync() is string path) await Import(target, [path]);
+        }
+        catch (Exception) { target.Message = "Choose an accessible folder."; Refresh(); }
+    }
+
+    private void DragFiles(object sender, DragEventArgs e) =>
+        e.AcceptedOperation = page.Import == null && e.DataView.Contains(StandardDataFormats.StorageItems)
+            ? DataPackageOperation.Copy : DataPackageOperation.None;
+
+    private async void DropFiles(object sender, DragEventArgs e)
+    {
+        var target = page;
+        var hold = e.GetDeferral();
+        string[] paths;
+        try { paths = (await e.DataView.GetStorageItemsAsync()).Select(i => i.Path).ToArray(); }
+        catch (Exception) { target.Message = "Choose local files or folders."; Refresh(); return; }
+        finally { hold.Complete(); }
+        await Import(target, paths);
+    }
+
+    private void StopAdding(object sender, RoutedEventArgs e) => page.Import?.Cancel();
+
+    private async Task Import(Workspace target, string[] roots)
+    {
+        if (target.Import != null || closing) return;
+        using var stop = new CancellationTokenSource();
+        target.Import = stop;
+        bool nested = Recursive.IsChecked == true;
+        target.Message = "Reading files…";
+        Refresh();
+        var channel = Channel.CreateBounded<MediaJob>(16);
+        int skipped = 0, added = 0;
+        var seen = new HashSet<string>(target.Paths, StringComparer.OrdinalIgnoreCase);
+        var token = stop.Token;
+        var producer = Task.Run(async () =>
+        {
             try
             {
-                Enhanced.Source = await Preview(result.Path, result.Width, result.Height, CancellationToken.None);
-                After.Text = $"Upscaled · {result.Width}×{result.Height}";
-                Compare.Visibility = Enhanced.Visibility = Visibility.Visible;
-                Position.Value = 50;
-                UpdateDivider();
-                Subtitle.Text = "Drag the divider to compare before and after.";
+                foreach (var root in roots)
+                {
+                    try
+                    {
+                        foreach (var path in MediaImport.Scan([root], nested, token))
+                        {
+                            try
+                            {
+                                var file = new FileInfo(path);
+                                if (!target.Extensions.Contains(file.Extension, StringComparer.OrdinalIgnoreCase) ||
+                                    !seen.Add(file.FullName)) { skipped++; continue; }
+                                MediaJob job;
+                                if (target.Video)
+                                {
+                                    var clip = await StorageFile.GetFileFromPathAsync(file.FullName).AsTask(token);
+                                    var info = await clip.Properties.GetVideoPropertiesAsync().AsTask(token);
+                                    if (info.Width == 0 || info.Height == 0) { skipped++; continue; }
+                                    job = new(file, info.Width, info.Height, info.Duration.ToString(@"hh\:mm\:ss"));
+                                }
+                                else
+                                {
+                                    var info = await ImageProcessor.InspectAsync(file.FullName, token);
+                                    job = new(file, info.Width, info.Height, null);
+                                }
+                                await channel.Writer.WriteAsync(job, token);
+                            }
+                            catch (Exception) when (!token.IsCancellationRequested) { skipped++; }
+                        }
+                    }
+                    catch (Exception) when (!token.IsCancellationRequested) { skipped++; }
+                }
             }
-            catch (Exception)
-            {
-                ResetResult();
-                Status.Text = $"Saved to {result.Path}. Preview unavailable.";
-                return;
-            }
-            Status.Text = $"{result.Engine} · Saved {result.Width} × {result.Height} to {result.Path}";
+            finally { channel.Writer.TryComplete(); }
         });
+        try
+        {
+            await foreach (var job in channel.Reader.ReadAllAsync())
+            {
+                if (stop.IsCancellationRequested || !target.Paths.Add(job.Source)) continue;
+                job.Scale = target.Scale;
+                target.Items.Add(job);
+                if (page == target) Files.Items.Add(job);
+                if (++added % 24 == 0) { Refresh(); await Task.Yield(); }
+            }
+            await producer;
+            target.Message = $"{added} added · {skipped} duplicate, unsupported or unreadable entries skipped.";
+        }
+        catch (OperationCanceledException) { target.Message = $"Import stopped · {added} added."; }
+        catch (Exception) { target.Message = "Some files could not be read."; }
+        finally { target.Import = null; Refresh(); }
     }
 
-    private void CancelResize(object sender, RoutedEventArgs e) => _active?.Cancel();
-
-    private async Task RunAsync(Func<CancellationToken, Task> work)
+    private void ThumbnailLoaded(object sender, RoutedEventArgs e) => LoadThumb((Image)sender);
+    private void ThumbnailChanged(FrameworkElement sender, DataContextChangedEventArgs args)
     {
-        if (_active is not null) return;
-        using var operation = new CancellationTokenSource();
-        _active = operation;
-        Nav.IsPaneToggleButtonVisible = Nav.DisplayMode != NavigationViewDisplayMode.Expanded;
-        foreach (NavigationViewItem item in Nav.MenuItems) item.IsEnabled = false;
-        Home.IsHitTestVisible = false;
-        Replace.IsEnabled = false;
-        Model.IsEnabled = Choose.IsEnabled = Format.IsEnabled = Export.IsEnabled = false;
-        foreach (ToggleButton choice in ScaleChoice.Children) choice.IsEnabled = false;
-        Status.Text = "";
-        try { await work(operation.Token); }
-        catch (OperationCanceledException) { Status.Text = "Cancelled."; }
-        catch (Microsoft.ML.OnnxRuntime.OnnxRuntimeException) { Status.Text = "AI processing failed. Close other apps and retry. If the problem continues, repair Upscaler Pro."; }
-        catch (FileNotFoundException) { Status.Text = "Check that the image still exists. If it does, repair Upscaler Pro to restore the built-in AI."; }
-        catch (NotSupportedException ex) { Status.Text = ex.Message; }
-        catch (OutOfMemoryException) { Status.Text = "Insufficient memory. Try a smaller image or scale."; }
-        catch (UnauthorizedAccessException) { Status.Text = "Access denied. Choose a readable image and writable folder."; }
-        catch (IOException) { Status.Text = "Check the source, available disk space and destination folder."; }
-        catch (Exception) { Status.Text = "Unable to complete this operation. Try a valid local PNG or JPEG."; }
-        finally
+        if (sender.IsLoaded) LoadThumb((Image)sender);
+    }
+
+    private async void LoadThumb(Image image)
+    {
+        image.Source = null;
+        if (image.DataContext is not MediaJob job) return;
+        await thumbnails.WaitAsync();
+        try
         {
-            Cancel.Visibility = Visibility.Collapsed;
-            for (int i = 0; i < 4; i++) ((NavigationViewItem)Nav.MenuItems[i]).IsEnabled = true;
-            Home.IsHitTestVisible = true;
-            Replace.IsEnabled = true;
-            Model.IsEnabled = Choose.IsEnabled = Format.IsEnabled = true;
-            foreach (ToggleButton choice in ScaleChoice.Children) choice.IsEnabled = true;
-            Export.IsEnabled = _source is not null && _info is { Width: <= 128, Height: <= 128 };
-            _active = null;
-            if (_closeRequested) _owner.Close();
+            if (!image.IsLoaded || image.DataContext != job) return;
+            var file = await StorageFile.GetFileFromPathAsync(job.Source);
+            using var stream = await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 100);
+            if (stream == null) return;
+            var bitmap = new BitmapImage { DecodePixelWidth = 100 };
+            await bitmap.SetSourceAsync(stream);
+            if (image.DataContext == job) image.Source = bitmap;
+        }
+        catch (Exception) { /* Windows may not have a thumbnail handler for this file. */ }
+        finally { thumbnails.Release(); }
+    }
+
+    private static MediaJob Item(object sender) => (MediaJob)((FrameworkElement)sender).DataContext;
+
+    private void Forget(Workspace workspace, MediaJob job)
+    {
+        workspace.Paths.Remove(job.Source);
+        workspace.Items.Remove(job);
+        if (page == workspace) Files.Items.Remove(job);
+        job.Update(JobState.Removed, "");
+    }
+
+    private void Remove(object sender, RoutedEventArgs e)
+    {
+        var job = Item(sender);
+        if (job.State == JobState.Processing)
+        {
+            job.Update(JobState.Processing, "Cancelling…");
+            scheduler.CancelCurrent();
+        }
+        else Forget(page, job);
+        Refresh();
+    }
+
+    private void ClearList(object sender, RoutedEventArgs e)
+    {
+        var active = page.Items.FirstOrDefault(j => j.State == JobState.Processing);
+        foreach (var job in page.Items)
+            if (job != active) job.Update(JobState.Removed, "");
+        page.Items.Clear();
+        Files.Items.Clear();
+        page.Paths.Clear();
+        if (active != null) { page.Items.Add(active); page.Paths.Add(active.Source); Files.Items.Add(active); }
+        page.Message = active == null ? "" : "The current job will finish.";
+        Refresh();
+    }
+
+    private void Retry(object sender, RoutedEventArgs e)
+    {
+        var job = Item(sender);
+        job.Scale = images.Scale;
+        job.Update(JobState.Waiting, "Queued for retry");
+        Refresh();
+    }
+
+    private void PauseClick(object sender, RoutedEventArgs e)
+    {
+        scheduler.PauseRequested = !scheduler.PauseRequested;
+        Refresh();
+    }
+
+    private async void Process(object sender, RoutedEventArgs e)
+    {
+        if (page.Video || closing) return;
+        var batch = images.Items.Where(j => j.State == JobState.Waiting).ToArray();
+        await scheduler.RunAsync(batch, j => j.State == JobState.Waiting, Execute, Refresh);
+    }
+
+    private async Task Execute(MediaJob job, CancellationToken token)
+    {
+        var settings = new JobSettings(images.Scale, Model.SelectedIndex == 1 ? Enhancement.Fast : Enhancement.General,
+            Format.SelectedIndex == 0 ? OutputFormat.Png : OutputFormat.Jpeg,
+            images.Folder ?? host.Destination, images.Folder == null && host.Preferences.Folder == "");
+        job.Snapshot = settings;
+        job.Scale = settings.Scale;
+        job.Update(JobState.Processing, "Preparing AI…");
+        Refresh();
+        var progress = new Progress<string>(stage =>
+        {
+            if (job.State == JobState.Processing && !token.IsCancellationRequested)
+                job.Update(JobState.Processing, stage);
+        });
+        try
+        {
+            job.Result = await Task.Run(() =>
+            {
+                job.VerifySource();
+                var folder = OutputFolder.Validate(settings.Folder, settings.DefaultFolder);
+                return ImageProcessor.UpscaleAsync(job.Source, folder, settings.Scale, settings.Format, token, settings.Model, progress);
+            }, token);
+            job.OutputRevision = File.GetLastWriteTimeUtc(job.Saved).Ticks;
+            job.Update(JobState.Completed, "✓ Completed · " + job.Result.Engine);
+        }
+        catch (OperationCanceledException) { Forget(images, job); images.Message = "Job cancelled."; }
+        catch (Exception ex)
+        {
+            job.Update(JobState.Failed, ex switch
+            {
+                NotSupportedException => ex.Message,
+                IOException or UnauthorizedAccessException => "Failed · Check source, disk space and folder permissions.",
+                OutOfMemoryException => "Failed · Free memory and retry.",
+                _ => "AI export failed. Check the file and installation, then retry."
+            });
+        }
+    }
+
+    private async void OpenOutput(object sender, RoutedEventArgs e)
+    {
+        string path = Item(sender).Saved;
+        try
+        {
+            if (await Windows.System.Launcher.LaunchFolderAsync(await StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(path)!))) return;
+        }
+        catch (Exception) { }
+        images.Message = "Unable to open " + path;
+        Refresh();
+    }
+
+    private async void Compare(object sender, RoutedEventArgs e)
+    {
+        var job = Item(sender);
+        if (comparisons.TryGetValue(job, out var existing)) { existing.Activate(); return; }
+        if (!job.Ready) return;
+        try
+        {
+            job.VerifySource();
+            if (File.GetLastWriteTimeUtc(job.Saved).Ticks != job.OutputRevision) throw new IOException();
+            var window = new ComparisonWindow(job, host.Content is FrameworkElement shell ? shell.RequestedTheme : ElementTheme.Default);
+            comparisons.Add(job, window);
+            window.Closed += (_, _) => comparisons.Remove(job);
+            window.Activate();
+            await window.LoadAsync(job);
+        }
+        catch (Exception)
+        {
+            if (comparisons.Remove(job, out var window)) window.Close();
+            images.Message = "Comparison unavailable. Check that the original and output are unchanged and readable.";
+            Refresh();
         }
     }
 }

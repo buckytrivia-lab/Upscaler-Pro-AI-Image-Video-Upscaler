@@ -79,3 +79,7 @@ Inspected matching crops in quality.png (reference, Lanczos, Small, Large, Gener
 Separate General AI (Large) JPEG evaluation with matched 512² reference. After edge-aware preprocessing, quality 15 improved from 20.99 dB / 0.5828 to 21.57 / 0.6259, and quality 45 from 22.74 / 0.6719 to 23.18 / 0.7078. The user's 128² JPEG had less visible block structure but still soft hair, eyes and suit texture. No paired ground-truth claim for this file. Packaged export matched the processor result byte-for-byte.
 
 Reproduce via experiments/Runtime Release with arguments: quality, official General x4v3 checkpoint, Small ONNX path, Large ONNX path, folder of scikit-image fixtures, and optionally jpeg for the cleanup comparison. The benchmark graph uses the M3 conversion at 128². No Python required.
+
+## Two-workspace regression — 2026-12-17
+
+55 checks passed in the Release image harness with the bundled QuickSRNetLarge graph and an oversized Neptune fixture. Packaged Debug imported three copies of the 128 × 128 compressed astronaut JPEG including a nested file. All three completed on DirectML at 512 × 512. Packaged Release cancelled the first of two jobs and completed the next on DirectML. The repeated sample output had a distinct collision suffix and matched the earlier PNG SHA-256 0EA221B50B0AEE2FC8764B83CF105FA86567FD5872861354C860E947DE7E4137. All three input copies retained the source checksum. No new timing or memory benchmark. Stage activity and settled-job counts are distinct from percentage of compute work.

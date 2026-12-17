@@ -1,0 +1,80 @@
+using System;
+using System.ComponentModel;
+using System.IO;
+using Microsoft.UI.Xaml;
+using Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
+
+namespace Upscaler_Pro___AI_Image___Video_Upscaler;
+
+internal enum JobState { Waiting, Processing, Completed, Failed, Unsupported, Removed }
+internal sealed record JobSettings(int Scale, Enhancement Model, OutputFormat Format, string Folder, bool DefaultFolder);
+
+public sealed partial class MediaJob : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public string Source { get; }
+    public string Name => Path.GetFileName(Source);
+    internal uint Width { get; }
+    internal uint Height { get; }
+    internal long Revision { get; }
+    internal long Bytes { get; }
+    private readonly string? duration;
+    internal JobState State { get; private set; }
+    internal JobSettings? Snapshot { get; set; }
+    internal ImageResult? Result { get; set; }
+    internal long OutputRevision { get; set; }
+    internal int Scale { get; set; }
+    public string Label { get; private set; }
+    public bool Ready => State == JobState.Completed;
+    public string Badge => State switch
+    {
+        JobState.Completed => "✓ Completed",
+        JobState.Waiting => "Queued",
+        JobState.Unsupported => duration == null ? "Too large" : "Unavailable",
+        _ => State.ToString()
+    };
+    public string Saved => Result?.Path ?? "";
+    public Visibility Finished => Ready ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility Failed => State == JobState.Failed ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility Running => State == JobState.Processing ? Visibility.Visible : Visibility.Collapsed;
+    public string ActionName => State == JobState.Processing ? "Cancel job" : "Remove from queue";
+    public string FileType => Path.GetExtension(Source).TrimStart('.').ToUpperInvariant();
+    public string FileSize => Bytes >= 1048576 ? $"{Bytes / 1048576d:N2} MB" : $"{Bytes / 1024d:N1} KB";
+    public string Resolution => $"{Width} × {Height}";
+    public string UpscaleResolution => Result is { } result ? $"{result.Width} × {result.Height}"
+        : duration != null || Width > 128 || Height > 128 ? "—" : $"{Width * Scale} × {Height * Scale}";
+    public string Duration => duration ?? "";
+    public Visibility ShowDuration => duration == null ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility ShowDetails => State is JobState.Failed or JobState.Processing
+        ? Visibility.Visible : Visibility.Collapsed;
+
+    internal MediaJob(FileInfo file, uint width, uint height, string? videoDuration)
+    {
+        Source = file.FullName;
+        Revision = file.LastWriteTimeUtc.Ticks;
+        Bytes = file.Length;
+        Width = width;
+        Height = height;
+        duration = videoDuration;
+        Label = "Queued";
+        if (duration != null || width > 128 || height > 128)
+        {
+            State = JobState.Unsupported;
+            Label = duration != null ? "Video processing unavailable" : "Current AI input limit is 128 × 128 pixels.";
+        }
+    }
+
+    internal void Update(JobState state, string label)
+    {
+        State = state;
+        Label = label;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+
+    internal void VerifySource()
+    {
+        var file = new FileInfo(Source);
+        if (file.Length != Bytes || file.LastWriteTimeUtc.Ticks != Revision)
+            throw new NotSupportedException("Source changed. Remove and add it again.");
+    }
+}

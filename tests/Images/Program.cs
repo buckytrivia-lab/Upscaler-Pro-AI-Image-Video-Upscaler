@@ -46,6 +46,27 @@ static async Task<byte[]> Read(string path)
 try
 {
     await Make(source,true);
+    var nested = Directory.CreateDirectory(Path.Combine(dir, "nested")).FullName;
+    File.Copy(source, Path.Combine(nested, "photo.png"));
+    Check(MediaImport.Scan([dir], false, default).Single() == source, "Only direct files by default");
+    Check(MediaImport.Scan([dir], true, default).Count() == 2, "Include nested files");
+    await Expect<OperationCanceledException>(() => Task.Run(() => MediaImport.Scan([dir], true, new(true)).ToList()));
+    var scheduler = new BatchScheduler();
+    var seen = new List<int>();
+    await scheduler.RunAsync(new[]{1,2,3}, i => i != 2, async (i, token) =>
+    {
+        seen.Add(i);
+        await scheduler.RunAsync(new[]{4}, _ => true, (_,_) => throw new Exception("overlap"), () => {});
+        if (i == 1) scheduler.CancelCurrent();
+        Check(token.IsCancellationRequested == (i == 1), "Individual cancellation isolated");
+    }, () => {});
+    Check(seen.SequenceEqual(new[]{1,3}) && scheduler.Settled == 2 && !scheduler.Busy, "Serialized batch skips removed jobs");
+    await scheduler.RunAsync(new[]{1,2}, _ => true, (_,_) =>
+    {
+        scheduler.PauseRequested = true;
+        return Task.CompletedTask;
+    }, () => {});
+    Check(scheduler.Settled == 1 && !scheduler.Busy, "Pause after current");
     var config = Path.Combine(Directory.CreateDirectory(Path.Combine(dir, "state")).FullName, "settings.json");
     var store = new SettingsStore(config);
     Check(store.Load() == new OutputSettings() && !store.Unreadable, "First launch");
