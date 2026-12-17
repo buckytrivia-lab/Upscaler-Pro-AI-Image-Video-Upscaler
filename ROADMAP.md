@@ -1,0 +1,31 @@
+# Delivery gates
+
+Proceed in numerical order. Each milestone depends on the previous gate. Changes require approval. Current authorization ends at M4. All unlisted progress is pending.
+
+| Milestone | Acceptance criteria |
+|---|---|
+| M1 Foundation | Verify workspace, Git identities and source permissions, preserve shared standards, document requirements and gates, inspect template and pass Debug and Release x64. |
+| M2 Runtime | Compare local runtime paths, execute a known graph on verified GPU and CPU on the development PC, check numerical results, document timing, compatibility, limitations and evidence-based choice. |
+| M3 Model | Test General x4v3 first. Verify provenance, separate code and weight rights, actual inference, memory, speed and visual quality against a baseline. Select only a technically and legally supported candidate. |
+| M4 Native images | Test picker integration, metadata, decode, aspect-preserving conventional resize, orientation, alpha and supported encoders. Verify reopened output, collisions, cancellation, cleanup, invalid inputs and source integrity with focused tests and both builds. |
+| M5 AI images | Run selected model offline end-to-end with tested preprocessing and output fidelity. Distinguish AI and conventional modes, report fallback and handle cancellation. |
+| M6 Memory | Compare three tile sizes and overlaps against untiled results. Check seams, peak/retained memory, device loss and exhaustion recovery under repeated jobs. |
+| M7 Image UI | Validate Home and image workspace against references with picker/drop, duplicate handling, real aligned previews, zoom, divider, stale-request cancellation and selected/all actions. Gate unavailable features. |
+| M8 Native video | Stream bounded decode and encode, validate metadata, timing, supported codecs, audio and published files. Exercise cancellation and unsupported HDR/depth. |
+| M9 AI video | Integrate real inference with ordered frames. Measure throughput, flicker, variable timing, sync and feasible 4K output. Verify failure cleanup. |
+| M10 Video UI | Validate timestamp-matched previews, source replacement, supported settings, trustworthy summaries and working start action. Enable queue integration at M11. |
+| M11 Queue | Test serialized mixed jobs, every state and right-edge X transition, cancellation before removal, retry, reorder, pause after current, bulk controls, statistics and media preservation. |
+| M12 Persistence | Validate preset CRUD, atomic settings, theme rollback, history opt-out and clearing, output navigation and recovery from damaged data after Debug and Release restart. |
+| M13 Benchmarks | Execute PERFORMANCE.md matrix on available machines. Document coverage gaps, quality, estimates, sustained resource use, failure recovery and regressions. |
+| M14 Polish | Check reference layouts, DPI, themes, keyboard and assistive access. Replace template branding, validate privacy, notices, Store identity and review integration. |
+| M15 Release | Pass Release regression, clean install, upgrade and offline checks. Inspect actual MSIXUPLOAD contents and resource map, verify licensing and record WACK results including optional failures. |
+
+## Progress
+
+- M1 complete 2026-12-17. Verified workspace and author. Sandbox credential store could not establish GitHub authentication. Copied Video Compressor Pro standards and appended safeguards. Escaped three manifest and two XAML ampersands preserving values. Visual Studio 18 Community amd64 MSBuild Debug and Release x64 passed with zero errors and warnings. Packaged launch and visual reference comparison remain manual.
+
+- M2 complete. CPU and GTX 1650 DirectML passed the isolated numerical test. See PERFORMANCE.md. Provider choice is provisional for M3.
+
+- M3 complete for feasibility. Tested two 4× models locally. QuickSRNetSmall selected for further validation only. No redistribution or production integration.
+
+- M4 implementation and automated gate complete 2026-12-17. Native pickers wired and compiled. 13 Release checks passed covering metadata, aspect, alpha, JPEG EXIF pixels, collision, source preservation, transparent JPEG refusal, cancellation and cleanup, missing destination, truncated header, high-depth and animation header guards and concurrent 4× exports. Final Visual Studio x64 Debug and Release builds each passed with 0 warnings and 0 errors. Manual packaged UI checks remain as listed in README. Stop before M5 pending authorization.

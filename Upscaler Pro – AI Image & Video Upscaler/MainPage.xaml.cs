@@ -1,21 +1,110 @@
+﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Windows.Storage.Pickers;
+using Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
+namespace Upscaler_Pro___AI_Image___Video_Upscaler;
 
-namespace Upscaler_Pro___AI_Image___Video_Upscaler
+public sealed partial class MainPage : Page
 {
-    /// <summary>
-    /// The main content page displayed inside the application window.
-    /// Add your UI logic, event handlers, and data binding here.
-    /// </summary>
-    public sealed partial class MainPage : Page
-    {
-        public MainPage()
-        {
-            InitializeComponent();
+    private Window _owner = null!;
+    private string? _source;
+    private CancellationTokenSource? _active;
+    private bool _closeRequested;
 
-            // TODO: Add your initialization logic here.
+    public MainPage() => InitializeComponent();
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        _owner = (Window)e.Parameter;
+        _owner.AppWindow.Closing += OnClosing;
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        _owner.AppWindow.Closing -= OnClosing;
+        base.OnNavigatedFrom(e);
+    }
+
+    private void OnClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
+    {
+        if (_active is null) return;
+        args.Cancel = true;
+        _closeRequested = true;
+        _active.Cancel();
+    }
+
+    private void Attach(object picker) =>
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(_owner));
+
+    private async void ChooseImage(object sender, RoutedEventArgs e)
+    {
+        await RunAsync(async token =>
+        {
+            var picker = new FileOpenPicker();
+            Attach(picker);
+            foreach (var ext in new[] { ".png", ".jpg", ".jpeg" }) picker.FileTypeFilter.Add(ext);
+            var file = await picker.PickSingleFileAsync().AsTask(token);
+            if (file is null) return;
+            _source = null;
+            Details.Text = "";
+            string path = file.Path;
+            var info = await Task.Run(() => ImageProcessor.InspectAsync(path, token), token);
+            Details.Text = $"{file.Name}  ·  {info.Format}  ·  {info.Width} × {info.Height}  ·  {info.Bytes:N0} bytes";
+            _source = path;
+        });
+    }
+
+    private async void Resize(object sender, RoutedEventArgs e)
+    {
+        if (_source is not string path) return;
+        await RunAsync(async token =>
+        {
+            var picker = new FolderPicker();
+            Attach(picker);
+            picker.FileTypeFilter.Add("*");
+            var folder = await picker.PickSingleFolderAsync().AsTask(token);
+            if (folder is null) return;
+            string destination = folder.Path;
+            int scale = ScaleChoice.SelectedIndex + 2;
+            var format = Format.SelectedIndex == 0 ? OutputFormat.Png : OutputFormat.Jpeg;
+            Cancel.Visibility = Visibility.Visible;
+            Cancel.Focus(FocusState.Programmatic);
+            Status.Text = "Resizing…";
+            var result = await Task.Run(() => ImageProcessor.ResizeAsync(path, destination, scale, format, token), token);
+            Status.Text = $"Saved {result.Width} × {result.Height} to {result.Path}";
+        });
+    }
+
+    private void CancelResize(object sender, RoutedEventArgs e) => _active?.Cancel();
+
+    private async Task RunAsync(Func<CancellationToken, Task> work)
+    {
+        if (_active is not null) return;
+        using var operation = new CancellationTokenSource();
+        _active = operation;
+        Choose.IsEnabled = ScaleChoice.IsEnabled = Format.IsEnabled = Export.IsEnabled = false;
+        Status.Text = "";
+        try { await work(operation.Token); }
+        catch (OperationCanceledException) { Status.Text = "Cancelled."; }
+        catch (NotSupportedException ex) { Status.Text = ex.Message; }
+        catch (OutOfMemoryException) { Status.Text = "Insufficient memory. Try a smaller image or scale."; }
+        catch (UnauthorizedAccessException) { Status.Text = "Access denied. Choose a readable image and writable folder."; }
+        catch (IOException) { Status.Text = "Check the source, available disk space and destination folder."; }
+        catch (Exception) { Status.Text = "Unable to complete this operation. Try a valid local PNG or JPEG."; }
+        finally
+        {
+            Cancel.Visibility = Visibility.Collapsed;
+            Choose.IsEnabled = ScaleChoice.IsEnabled = Format.IsEnabled = true;
+            Export.IsEnabled = _source is not null;
+            _active = null;
+            if (_closeRequested) _owner.Close();
         }
     }
 }

@@ -1,0 +1,37 @@
+# Dependency and model register
+
+## Template inventory
+
+Direct floating references resolved locally at M1. Reconfirm versions, transitive dependencies and redistribution terms before shipping. No new production dependency approved.
+
+| NuGet source | Resolved version | Role |
+|---|---|---|
+| [Microsoft.WindowsAppSDK](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.2) | 2.7.2 | WinUI runtime |
+| [Microsoft.Windows.SDK.BuildTools](https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.28000.3231) | 10.0.28000.3231 | build |
+| [Microsoft.Windows.SDK.BuildTools.WinApp](https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools.WinApp/0.8.0) | 0.8.0 | packaged launch tooling |
+
+## Research only
+
+Windows ML, ONNX Runtime, DirectML and Microsoft VideoScaler require feasibility review. Prioritize Real-ESRGAN General x4v3. Alternatives include Real-ESRGAN x2plus, x4plus and AnimeVideo v3, ESRGAN, Real-CUGAN, Anime4K and BasicVSR++. No weights approved.
+
+For each artifact record exact version, official source, code license, separate pretrained weight terms, commercial redistribution evidence, notices, conversion source/tool/options, SHA-256, bytes and approval. Unrecorded fields remain unresolved. Software without weights has no weight license. Block redistribution pending evidence. Compare bundling against optional downloads including package impact, advance size disclosure, integrity and offline restart.
+
+## M2 probe
+
+[Microsoft.Windows.AI.MachineLearning 2.5.103](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.103) from existing cache, 52,171,159 bytes SHA-256 DABF9237C01A9A4801009ED1A099BC9704AE46CE531A3FC74CADA77AEBEC5097. Includes ORT and DirectML. Probe also uses [System.Numerics.Tensors 9.0.0](https://www.nuget.org/packages/System.Numerics.Tensors/9.0.0). Local test only, generated weights. No redistribution decision.
+
+## M3 model evidence, 2026-12-17
+
+- [Real-ESRGAN code](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE) is BSD-3-Clause with notice, disclaimer and non-endorsement conditions. The [author's inference script](https://github.com/xinntao/Real-ESRGAN/blob/master/inference_realesrgan.py) identifies [General x4v3 v0.2.5.0](https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth), 4,885,111 bytes, SHA-256 8DC7EDB9AC80CCDC30C3A5DCA6616509367F05FBC184AD95B731F05BECE96292. No separate grant verified for these weights. Do not redistribute. Local C# probe reads fixed tensor storage directly, constructs opset 13 Conv/PReLU, CRD pixel shuffle and nearest residual in memory. Graph 4,857,746 bytes, SHA-256 0416188BDDB36A35C9DF949A5D4F0BDAF88ED24BC88C095FA88F4EA9E8C494F5. No PyTorch parity claim.
+- [Qualcomm model card](https://huggingface.co/qualcomm/QuickSRNetSmall) declares BSD-3-Clause for the published model including the linked pre-exported assets. [Original implementation license](https://github.com/quic/aimet-model-zoo/blob/develop/LICENSE.md) separately permits commercial redistribution under BSD terms. Initial feasibility selection. Preserve copyright, conditions and disclaimer with binaries and source, no endorsement. Before bundling archive the matching license and confirm release-specific applicability to the external data file as the ZIP includes no license text. No model shipped.
+- [QuickSRNetSmall v0.69.0 FP32](https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/quicksrnetsmall/releases/v0.69.0/quicksrnetsmall-onnx-float.zip), publisher export QAIRT 2.51.0.260929181845 and ORT 1.30.0 per metadata, no local conversion. ZIP 129,160 bytes SHA-256 E839F18712DBACE998CC0DC17933C5F2AC45036F6AA87A6178ED9AE344F61F7D. ONNX 21,632 bytes 5A1399C3AA685F3F904B7CA3BC1FDCE110AFF3D905915A732AB4B11D4AB3BC75. External weights 132,480 bytes E377C1BFC040561B28B4931E7C4B27E6DF39D8848ADDB25EBDEEE3071B45DD64. Hashes measured locally.
+
+## Package evidence
+
+Windows ML Runtime and Windows App SDK license.txt distribution sections allow WindowsAppSDK NuGet-deployed files subject to significant app functionality, protective downstream terms, indemnity and restrictions. Retain notices including ThirdPartyNotices.txt and review final packaging. Standalone probe copies are not shipping assets. Tensors and WinApp package metadata specify MIT, preserve notices. SDK BuildTools is development-only under https://aka.ms/WinSDKLicenseURL, no redistribution assumed.
+
+Local nupkg bytes and SHA-256 in inventory order:
+- WindowsAppSDK 72437 CB8D6CA32448C9E4CAE374FA2FD85599221F8D816ED88BDF0399615B6A05133C
+- BuildTools 22427665 8A4264AE5B6294FBE74718F954FE276A5EE88C0DF2B2483A6E5F53CE2BE963D0
+- WinApp 60696485 85FC175F3101A4EA51E82F8EA3AF98F2AFF166F7DF0E1C82D3FE7B876B1BB6ED
+- Tensors 453618 B750243C36002A62B28B1AC5D3FBC284AD340BA1494CC36ACA110611A0B1F959

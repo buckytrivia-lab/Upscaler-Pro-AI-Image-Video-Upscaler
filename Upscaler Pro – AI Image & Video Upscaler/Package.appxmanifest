@@ -17,7 +17,7 @@
   <mp:PhoneIdentity PhoneProductId="be706ace-daf2-4730-a08d-062f58af1f3b" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>Upscaler Pro – AI Image & Video Upscaler</DisplayName>
+    <DisplayName>Upscaler Pro – AI Image &amp; Video Upscaler</DisplayName>
     <PublisherDisplayName>Latheef</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <uap10:PackageIntegrity>
@@ -39,8 +39,8 @@
       Executable="$targetnametoken$.exe"
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="Upscaler Pro – AI Image & Video Upscaler"
-        Description="Upscaler Pro – AI Image & Video Upscaler"
+        DisplayName="Upscaler Pro – AI Image &amp; Video Upscaler"
+        Description="Upscaler Pro – AI Image &amp; Video Upscaler"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">

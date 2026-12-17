@@ -8,11 +8,29 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <!--
-        This is the main content area of your application.
-        Add your UI elements here — for example, controls, layouts, and data-bound views.
-        Use 'dotnet new winui-page' to create additional pages and navigate to them via
-        the Frame in MainWindow (RootFrame).
-    -->
-    <Grid />
+    <ScrollViewer>
+        <StackPanel Margin="32" Spacing="16" MaxWidth="560" HorizontalAlignment="Left">
+            <TextBlock Text="Resize an image" Style="{ThemeResource TitleTextBlockStyle}" />
+            <TextBlock Text="Conventional resizing • PNG and JPEG" TextWrapping="Wrap" />
+            <StackPanel Spacing="12">
+                <Button x:Name="Choose" Content="Choose image" Click="ChooseImage" />
+                <TextBlock x:Name="Details" TextWrapping="Wrap" />
+                <ComboBox x:Name="ScaleChoice" Header="Scale" SelectedIndex="0">
+                    <ComboBoxItem Content="2×" />
+                    <ComboBoxItem Content="3×" />
+                    <ComboBoxItem Content="4×" />
+                </ComboBox>
+                <ComboBox x:Name="Format" Header="Output format" SelectedIndex="0">
+                    <ComboBoxItem Content="PNG" />
+                    <ComboBoxItem Content="JPEG (lossy, opaque images only)" />
+                </ComboBox>
+                <TextBlock Text="Exports an 8-bit sRGB copy at 96 DPI. Orientation is applied. Source metadata and original color profiles are omitted. Use a still image." TextWrapping="Wrap" />
+                <Button x:Name="Export" Content="Choose folder and resize" IsEnabled="False"
+                        Style="{ThemeResource AccentButtonStyle}" Click="Resize" />
+            </StackPanel>
+            <Button x:Name="Cancel" Content="Cancel" Visibility="Collapsed" Click="CancelResize" />
+            <TextBlock x:Name="Status" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                       AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+    </ScrollViewer>
 </Page>
