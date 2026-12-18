@@ -114,7 +114,24 @@
                     <SymbolIcon x:Name="HeadingIcon" Symbol="Pictures"/>
                     <StackPanel Grid.Column="1">
                         <TextBlock x:Name="Heading" FontSize="24" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="Hint" Style="{StaticResource Note}"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="HardwareStatus" Style="{StaticResource Note}" AutomationProperties.LiveSetting="Polite"/>
+                                <TextBlock x:Name="HardwareWarning" Style="{StaticResource Note}" Visibility="Collapsed"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource SubtleButtonStyle}"
+                                    AutomationProperties.Name="Hardware acceleration details" ToolTipService.ToolTip="Hardware acceleration details">
+                                <FontIcon Glyph="&#xE946;" FontSize="16"/>
+                                <Button.Flyout>
+                                    <Flyout>
+                                        <StackPanel MaxWidth="310" Spacing="8">
+                                            <TextBlock x:Name="HardwareDetail" TextWrapping="Wrap"/>
+                                            <TextBlock TextWrapping="Wrap" Text="Processing times depend on graphics hardware, source resolution, upscale factor and selected AI model. Higher-performance GPUs can significantly reduce processing times."/>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
                     </StackPanel>
                 </Grid>
                 <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="6" x:Name="Tools">
@@ -213,7 +230,10 @@
                                 <ComboBoxItem Content="QuickSRNetLarge (General AI)"/>
                                 <ComboBoxItem Content="QuickSRNetSmall (Fast)"/>
                             </ComboBox>
-                            <ComboBox x:Name="VideoModel" Header="AI model" HorizontalAlignment="Stretch" IsEnabled="False" PlaceholderText="Unavailable"/>
+                            <ComboBox x:Name="VideoModel" Header="AI model" HorizontalAlignment="Stretch" SelectedIndex="0">
+                                <ComboBoxItem Content="QuickSRNetSmall (Fast)"/>
+                                <ComboBoxItem Content="QuickSRNetLarge (Quality)"/>
+                            </ComboBox>
                             <TextBlock Text="Scale"/>
                             <Grid x:Name="Scales" ColumnDefinitions="*,*,*" ColumnSpacing="8">
                                 <ToggleButton HorizontalAlignment="Stretch" Content="2×" Click="ScaleClick"/>

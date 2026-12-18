@@ -33,6 +33,17 @@ static async Task RunAsync(string[] args)
     bool sustained=args.Contains("--long"), real=args.Contains("--real"), pair=args.Contains("--pair"), fault=args.Contains("--fault");
     int scale=args.Contains("--3x")?3:args.Contains("--4x")?4:2;
     int frames=sustained?300:real?20:pair?12:6;
+    static void Reject(Action action)
+    {
+        try { action(); }
+        catch(NotSupportedException) { return; }
+        throw new InvalidOperationException("Unsupported input accepted.");
+    }
+    Reject(()=>Media.CheckFormat(false,0,0));
+    Reject(()=>Media.CheckFormat(true,90,0));
+    Reject(()=>Media.CheckFormat(true,0,15));
+    Reject(()=>Media.CheckFormat(true,0,16));
+    Reject(()=>Media.CheckTime(1200000,1000000,1,Media.FixtureRate));
     byte[] rows=new byte[4];
     Media.Rows([0,1,2,0,0,3,4,0],rows,-4,2,1,0,2);
     if(!rows.SequenceEqual(new byte[]{3,4,1,2})) throw new InvalidDataException("Negative stride");
@@ -43,6 +54,38 @@ static async Task RunAsync(string[] args)
     Media.Check(Media.MFStartup());
     try
     {
+        if(args[0]=="--decode")
+        {
+            foreach(bool dxva in new[]{false,true})
+            {
+                using var reader=new Media();
+                reader.Open(Path.GetFullPath(args[1]),960,540,false,fps:0,dxva:dxva);
+                var video=new byte[960*540*4];
+                var audio=new byte[65536];
+                int n=0;
+                double elapsed=0;
+                using var hash=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+                while(true)
+                {
+                    long start=System.Diagnostics.Stopwatch.GetTimestamp();
+                    var result=reader.Read(video,audio);
+                    elapsed+=System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    if(result.Stream<0) break;
+                    if(result.Stream!=0) continue;
+                    if(n++==0) reader.Describe();
+                    for(int offset=3;offset<video.Length;offset+=4) video[offset]=255;
+                    hash.AppendData(video);
+                }
+                Console.WriteLine($"D3D requested={dxva} frames={n} readMs={elapsed:F1} hash={Convert.ToHexString(hash.GetHashAndReset())}");
+            }
+            return;
+        }
+        if(args[0]=="--verify-native")
+        {
+            foreach(string name in new[]{"Fast","General"})
+                InspectFrames.Timeline(Path.GetFullPath("tests/Video/obj/flower.mp4"),Path.GetFullPath(Path.Combine(args[1],name+".mp4")));
+            return;
+        }
         if(args[0]=="--inspect" && args.Length==3 && args[2] is "640" or "960")
         {
             await InspectFrames.Run(Path.GetFullPath(args[1]),int.Parse(args[2]),args[2]=="640"?480:540);
@@ -111,7 +154,7 @@ static async Task RunAsync(string[] args)
             }
             Inspect(source,w,h,1);
 
-            foreach(var kind in sustained || pair ? new[]{Enhancement.Fast} : new[]{Enhancement.General,Enhancement.Fast})
+            foreach(var kind in sustained && !args.Contains("--both") || pair ? new[]{Enhancement.Fast} : new[]{Enhancement.General,Enhancement.Fast})
             {
                 var model=QuickModel.Resolve(Path.GetFullPath(args[0]),Path.Combine(root,"cache"),default,kind);
                 string dst=Path.Combine(root,$"{w}-{kind}.mp4");
@@ -119,10 +162,32 @@ static async Task RunAsync(string[] args)
                 if(pair)
                 {
                     Bench.Run(source,dst+".warm.mp4",w,h,model,Validate,default,scale:scale);
-                    Bench.Run(source,dst+".baseline.mp4",w,h,model,Validate,default,scale:scale,recycle:false);
+                    Bench.Run(source,dst+".baseline.mp4",w,h,model,Validate,default,scale:scale,vector:false);
                 }
-                Bench.Run(source,dst,w,h,model,Validate,default,scale:scale,fault:fault);
-                if(!suite && !scene && !real && scale==2) break;
+                if(fault)
+                {
+                    var unavailable=GraphicsProbe.Find(model,default,Array.Empty<GraphicsDevice>());
+                    if(unavailable!=null) throw new InvalidOperationException("Empty GPU list accepted.");
+                    var original=System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(source));
+                    File.WriteAllText(dst,"preserve");
+                    try
+                    {
+                        Bench.Run(source,dst,w,h,model,Validate,default,fault:true);
+                        throw new InvalidOperationException("GPU failure was ignored.");
+                    }
+                    catch(GraphicsFailure ex) when(ex.InnerException is OutOfMemoryException)
+                    {
+                        if(File.ReadAllText(dst)!="preserve" ||
+                            !original.SequenceEqual(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(source))) ||
+                            Directory.GetFiles(root,Path.GetFileName(dst)+".*.mp4").Length!=0)
+                            throw new IOException("GPU failure cleanup failed");
+                        Console.WriteLine(ex.Message);
+                        Console.WriteLine("No GPU and GPU loss checks passed");
+                    }
+                    return;
+                }
+                Bench.Run(source,dst,w,h,model,Validate,default,scale:scale,vector:!args.Contains("--scalar"));
+                if(!suite && !scene && !real && scale==2 && !args.Contains("--both")) break;
                 if((scene || suite) && w==640 && kind==Enhancement.Fast)
                 {
                     using var cancel=new CancellationTokenSource();

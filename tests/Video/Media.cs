@@ -78,7 +78,7 @@ internal sealed unsafe class Media : IDisposable
     nint reader, writer;
     internal long FrameRate {get;private set;}
     internal const long FixtureRate=(10L<<32)|1;
-    internal void Open(string path, int width, int height, bool write, bool videoOnly=false, long fps=FixtureRate)
+    internal void Open(string path, int width, int height, bool write, bool videoOnly=false, long fps=FixtureRate,bool dxva=false)
     {
         widthPixels=width; heightPixels=height;
         Check(MFCreateAttributes(out var attr,2));
@@ -88,11 +88,13 @@ internal sealed unsafe class Media : IDisposable
             if (write) Check(MFCreateSinkWriterFromURL(path,0,attr,out writer));
             else
             {
-                Set(attr,"fb394f3d-ccf1-42ee-bbb3-f9b845d5681d",1);
+                if(dxva) EnableDxva(attr);
+                else Set(attr,"fb394f3d-ccf1-42ee-bbb3-f9b845d5681d",1);
                 Check(MFCreateSourceReaderFromURL(path,attr,out reader));
             }
         }
         finally { Free(attr); }
+        if(!write) CheckSource();
         // Two-stream test cases only. Reader indices can differ from writer indices.
         if(videoOnly) Check(((delegate* unmanaged<nint,int,int,int>)Slot(reader,4))(reader,-2,0));
         if(videoOnly) Check(((delegate* unmanaged<nint,int,int,int>)Slot(reader,4))(reader,-4,1));
@@ -139,6 +141,64 @@ internal sealed unsafe class Media : IDisposable
             }
             finally { Free(first); }
         }
+    }
+
+    // Opt-in decoder experiment, never used for production exports.
+    [DllImport("d3d11.dll")]
+    static extern int D3D11CreateDevice(nint adapter,int type,nint software,int flags,nint levels,int count,
+        int sdk,out nint device,nint level,nint context);
+    [DllImport(Platform)]
+    static extern int MFCreateDXGIDeviceManager(out int token,out nint manager);
+    static void EnableDxva(nint attributes)
+    {
+        nint manager=0,device=0,guard=0;
+        try
+        {
+            Check(D3D11CreateDevice(0,1,0,0x820,0,0,7,out device,0,0));
+            Guid iid=new("9b7e4e00-342c-4106-a19f-4f2704f689f0");
+            Check(Marshal.QueryInterface(device,in iid,out guard));
+            _=((delegate* unmanaged<nint,int,int>)Slot(guard,5))(guard,1);
+            Check(MFCreateDXGIDeviceManager(out int token,out manager));
+            Check(((delegate* unmanaged<nint,nint,int,int>)Slot(manager,7))(manager,device,token));
+            Guid key=new("ec822da2-e1e9-4b29-a0d8-563c719f5269");
+            Check(((delegate* unmanaged<nint,Guid*,nint,int>)Slot(attributes,27))(attributes,&key,manager));
+            Set(attributes,"0f81da2c-b537-4672-a8b2-a681b17307a3",1);
+        }
+        finally {Free(guard);Free(manager);Free(device);}
+    }
+
+    private void CheckSource()
+    {
+        nint type;
+        Check(((delegate* unmanaged<nint,int,int,nint*,int>)Slot(reader,5))(reader,-4,0,&type));
+        try
+        {
+            Guid key=new("f7e34c9a-42e8-4714-b74b-cb29d72c35e5"), codec;
+            Check(((delegate* unmanaged<nint,Guid*,Guid*,int>)Slot(type,10))(type,&key,&codec));
+            int rotation=Number(type,new("c380465d-2271-428c-9b83-ecea3b4a85c1"),0);
+            int transfer=Number(type,new("5fb0fce9-be5c-4935-a811-ec838f8eed93"),0);
+            CheckFormat(codec==Sub("34363248"),rotation,transfer);
+        }
+        finally { Free(type); }
+    }
+
+    internal static void CheckFormat(bool h264,int rotation,int transfer)
+    {
+        if(!h264) throw new NotSupportedException("Only H.264 fixtures are validated.");
+        if(rotation!=0) throw new NotSupportedException("Rotated video requires orientation processing.");
+        if(transfer is 15 or 16) throw new NotSupportedException("PQ and HLG video require an HDR pipeline.");
+    }
+
+    long? firstPts;
+    long frameIndex;
+    internal static void CheckTime(long pts,long duration,long frame,long rate)
+    {
+        long numerator=rate>>32;
+        long denominator=(uint)rate;
+        if(numerator<=0 || denominator<=0) throw new NotSupportedException("Invalid frame rate.");
+        double ticks=10000000d*denominator/numerator;
+        if(Math.Abs(pts-frame*ticks)>10000 || Math.Abs(duration-ticks)>10000)
+            throw new NotSupportedException("Variable or discontinuous frame timing is not validated.");
     }
 
     bool single;
@@ -302,6 +362,11 @@ internal sealed unsafe class Media : IDisposable
                 Check(((delegate* unmanaged<nint,long*,int>)Slot(sample,37))(sample,&duration));
                 Check(((delegate* unmanaged<nint,nint*,int>)Slot(sample,41))(sample,&buffer));
                 index=index==videoIndex?0:1;
+                if(index==0)
+                {
+                    firstPts??=pts;
+                    CheckTime(checked(pts-firstPts.Value),duration,frameIndex++,FrameRate);
+                }
                 int len=Copy(buffer,index==0?video:audio,false,index==0);
                 if(index==0 && len!=video.Length) throw new InvalidDataException("Unexpected RGB stride");
                 return (index,len,pts,duration);

@@ -4,8 +4,12 @@ using Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 internal static class Bench
 {
     internal static void Run(string source,string destination,int w,int h,AiOptions model,
-        Action<string> inspect,CancellationToken token,Action? afterFrame=null,int scale=2,bool recycle=true,bool fault=false,bool native=false)
+        Action<string> inspect,CancellationToken token,Action? afterFrame=null,int scale=2,bool recycle=true,bool fault=false,bool native=false,bool vector=true)
     {
+        var device=GraphicsProbe.Find(model,token) ?? throw new NotSupportedException(
+            "Compatible GPU required. Video AI upscaling requires compatible graphics hardware. No supported GPU is currently available on this device.");
+        Console.WriteLine($"GPU {device.Name}, ordinal {device.Index}, SIMD={vector && System.Runtime.Intrinsics.X86.Avx2.IsSupported}");
+        model=model with {RequireGpu=true,Adapter=device.Index,OpaqueVideo=vector};
         string temp=destination+"."+Guid.NewGuid().ToString("N")+".mp4";
         var timer=Stopwatch.StartNew();
         double first=0, engine=0, convert=0, ai=0, setup=0, read=0, write=0;
@@ -41,8 +45,7 @@ internal static class Bench
                         var result=QuickModel.Run(model,video,w,h,scale,token,null,fault?injection:null,destination:output);
                         engine+=timer.Elapsed.TotalMilliseconds-t;
                         if(count==0) first=result.Stats.InferenceMs;
-                        if(fault && (!injection.Fired || result.Stats.Provider!="CPU fallback"))
-                            throw new InvalidOperationException("Failure injection did not trigger CPU retry.");
+                        if(result.Stats.Provider!="DirectML") throw new InvalidOperationException("Video requires DirectML");
                         data=result.Pixels;
                         len=data.Length;
                         ai+=result.Stats.InferenceMs;

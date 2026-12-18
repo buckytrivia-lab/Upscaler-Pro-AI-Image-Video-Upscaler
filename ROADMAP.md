@@ -119,3 +119,12 @@ After M7A, follow phases A through E below. Each phase requires x64 Debug and Re
 - Debug and Release x64 app builds and Release harness passed with zero warnings/errors. Deployed the updated registered Release layout and verified responding Upscaler Pro window. Image regression including tiled inference, alpha, settings, cancellation and provider parity passed. Harness exited without residual Video.exe. No changes to UI, settings or scheduler.
 - Still pending for production approval: broad real-world manual playback and landscape assessment, native format preflight, VFR, HDR, rotated and unusual media, extended sync, GPU decode and transfer profiling, physical device loss, safe publication and full packaged video workflow. Do not proceed automatically.
 - User commit and push pending. Suggested commit is “Measure Phase E native video AI feasibility and reuse frame buffers”. Verify branch synchronization before any subsequent milestone.
+
+## Phase E2 · optimization checkpoint
+
+Started clean at 1b6d716, verified against GitHub. Implemented per-model DirectML capability detection, compact GPU information and independent defaults. Video harness requires GPU inference. Image CPU fallback retained. Measured opaque 2× SIMD conversion, synchronous performance, hardware decoder experiment and active transforms. See PERFORMANCE.md for comparable results and unsuccessful experiments.
+
+- Debug and Release x64 application and Release harness built with zero errors and warnings. Deployed registered Release layout and confirmed responding Upscaler Pro window with DirectML and ONNX Runtime loaded. Image regression passed 63 checks.
+- Passed both models at 480p, 720p and 1080p to 4K, both 30 s 480p runs, timing and media payload checks, injected video GPU failure, empty inventory, cancellation, signed pitch and crop tests. Synthetic rejection tests for rotation, non-H.264, HDR and irregular PTS passed. Rechecked saved native timelines.
+- Manual checks pending. The Windows automation helper failed to start. Verify compact GPU text and details, independent model choices after switching workspaces, themes, unsupported hardware messaging and physical hybrid/integrated devices. No assertion of hardware decode, broad compatibility, zero-copy, production readiness or multi-hour stability.
+- User commit and remote push pending. Suggested commit is “Verify DirectML adapters, require GPU for video and optimize 2x frame conversion”. Stop for synchronization and explicit approval. Video integration has not begun.

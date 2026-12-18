@@ -84,6 +84,9 @@ public sealed partial class MainPage : Page
         {
             if (args.WindowActivationState != WindowActivationState.Deactivated) CheckVisibleOutputs();
         };
+        Model.SelectionChanged += (_, _) => UpdateHardware();
+        VideoModel.SelectionChanged += (_, _) => UpdateHardware();
+        host.Closed += (_, _) => probeLifetime.Cancel();
         Nav.SelectedItem = Nav.MenuItems[0];
         if (page == null) Select(images);
     }
@@ -115,8 +118,7 @@ public sealed partial class MainPage : Page
         Recursive.IsChecked = page.Recursive;
         Heading.Text = page.Video ? "Video Upscale" : "Image Upscale";
         HeadingIcon.Symbol = page.Video ? Symbol.Video : Symbol.Pictures;
-        Hint.Visibility = Visible(page.Video);
-        Hint.Text = "Inspect video files. AI video processing is unavailable.";
+        UpdateHardware();
         Add.Content = page.Video ? "＋ Add videos" : "＋ Add images";
         Empty.Text = page.Video ? "Drop videos or folders here" : "Drop PNG or JPEG images or folders here";
         Model.Visibility = Format.Visibility = Visible(!page.Video);
@@ -125,6 +127,52 @@ public sealed partial class MainPage : Page
             "8-bit sRGB · 96 DPI · Metadata omitted. Keep transparency with PNG. Existing files are preserved.";
         DisplayScale();
         Refresh();
+    }
+
+    private readonly CancellationTokenSource probeLifetime = new();
+    private readonly Dictionary<Enhancement, Task<GraphicsDevice?>> probes = [];
+    private int hardwareRequest;
+
+    private async void UpdateHardware()
+    {
+        if (page == null || probeLifetime.IsCancellationRequested) return;
+        int request = ++hardwareRequest;
+        bool video = page.Video;
+        var kind = video ? (VideoModel.SelectedIndex == 1 ? Enhancement.General : Enhancement.Fast)
+                         : (Model.SelectedIndex == 1 ? Enhancement.Fast : Enhancement.General);
+        HardwareWarning.Visibility = Visibility.Collapsed;
+        HardwareStatus.Text = HardwareDetail.Text = "Checking graphics hardware…";
+        try
+        {
+            if (!probes.TryGetValue(kind, out var pending))
+                probes[kind] = pending = ImageProcessor.ProbeAsync(kind, probeLifetime.Token);
+            var gpu = await pending;
+            if (request != hardwareRequest || probeLifetime.IsCancellationRequested) return;
+            if (gpu != null)
+            {
+                HardwareStatus.Text = "Hardware acceleration available · " + gpu.Name;
+                HardwareDetail.Text = "AI upscaling is accelerated by your graphics hardware.";
+            }
+            else
+            {
+                probes.Remove(kind);
+                HardwareStatus.Text = video ? "Compatible GPU required" : "CPU processing available";
+                HardwareDetail.Text = video ? "Video AI upscaling requires compatible graphics hardware. No supported GPU is currently available on this device."
+                    : "Image AI upscaling can run on the CPU.";
+                HardwareWarning.Text = HardwareDetail.Text;
+                HardwareWarning.Visibility = Visible(video);
+            }
+        }
+        catch (OperationCanceledException) when (probeLifetime.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            probes.Remove(kind);
+            if (request != hardwareRequest || probeLifetime.IsCancellationRequested) return;
+            HardwareStatus.Text = "Graphics acceleration unavailable";
+            HardwareWarning.Text = HardwareDetail.Text = "Unable to verify the AI model or graphics device. Check the installation and graphics drivers.";
+            HardwareWarning.Visibility = Visibility.Visible;
+        }
     }
 
     private static Visibility Visible(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
@@ -475,6 +523,16 @@ public sealed partial class MainPage : Page
             job.OutputRevision = File.GetLastWriteTimeUtc(job.Saved).Ticks;
             job.Elapsed = $"{clock.Elapsed.TotalSeconds:F1}s";
             job.Update(JobState.Completed, $"{job.Elapsed} · {job.Result.Engine}");
+            if (job.Result.Stats?.Provider == "CPU fallback")
+            {
+                probes.Remove(settings.Model);
+                if (!page.Video && (Model.SelectedIndex == 1 ? Enhancement.Fast : Enhancement.General) == settings.Model)
+                {
+                    hardwareRequest++;
+                    HardwareStatus.Text = "Graphics acceleration unavailable";
+                    HardwareDetail.Text = "Image AI upscaling continued on the CPU.";
+                }
+            }
             await job.CheckOutputAsync();
         }
         catch (OperationCanceledException) { Forget(images, job); images.Message = "Job cancelled."; }

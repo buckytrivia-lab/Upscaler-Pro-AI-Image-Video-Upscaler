@@ -15,6 +15,26 @@ public static class ImageProcessor
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Enhancement, GraphicsDevice> Devices = new();
+
+    internal static async Task<GraphicsDevice?> ProbeAsync(Enhancement kind, CancellationToken token)
+    {
+        await Gate.WaitAsync(token);
+        try
+        {
+            var device = await Task.Run(() =>
+            {
+                var config = QuickModel.Resolve(Path.Combine(AppContext.BaseDirectory, "Assets"),
+                    Path.Combine(Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path, "Models"), token, kind);
+                return GraphicsProbe.Find(config, token);
+            }, token);
+            if (device != null) Devices[kind] = device;
+            else Devices.TryRemove(kind, out _);
+            return device;
+        }
+        finally { Gate.Release(); }
+    }
+
     public static async Task<ImageInfo> InspectAsync(string path, CancellationToken token)
     {
         using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -69,6 +89,7 @@ public static class ImageProcessor
     {
         var ai = QuickModel.Resolve(Path.Combine(AppContext.BaseDirectory, "Assets"),
             Path.Combine(Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path, "Models"), token, kind);
+        if (Devices.TryGetValue(kind, out var device)) ai = ai with { Adapter = device.Index };
         return ResizeAsync(source, folder, scale, format, token, progress, ai, tiles);
     }
 

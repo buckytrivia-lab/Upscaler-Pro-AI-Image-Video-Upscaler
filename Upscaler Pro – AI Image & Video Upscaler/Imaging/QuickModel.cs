@@ -10,7 +10,8 @@ using System.Threading;
 namespace Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 
 public enum Enhancement { General, Fast }
-internal sealed record AiOptions(string ModelPath, bool PreferDirectML = true, Enhancement Kind = Enhancement.Fast);
+internal sealed record AiOptions(string ModelPath, bool PreferDirectML = true, Enhancement Kind = Enhancement.Fast,
+    int Adapter = 0, bool RequireGpu = false, bool OpaqueVideo = false);
 
 internal static class QuickModel
 {
@@ -154,7 +155,7 @@ internal static class QuickModel
             using var options = new SessionOptions { EnableMemoryPattern = false, ExecutionMode = ExecutionMode.ORT_SEQUENTIAL };
             if (gpu)
             {
-                options.AppendExecutionProvider_DML(0);
+                options.AppendExecutionProvider_DML(config.Adapter);
                 options.AddSessionConfigEntry("session.disable_cpu_ep_fallback", "1");
             }
             session = new InferenceSession(graph.Name, options);
@@ -197,6 +198,7 @@ internal static class QuickModel
         IProgress<TileProgress>? tiles, int? testHalo = null, byte[]? destination = null)
     {
         token.ThrowIfCancellationRequested();
+        if (config.RequireGpu && !config.PreferDirectML) throw new GraphicsFailure();
         int halo = testHalo ?? Halo(config.Kind);
         var columns = Plan(width, halo);
         var rows = Plan(height, halo);
@@ -235,17 +237,19 @@ internal static class QuickModel
                     runner.Infer(run);
                     ticks += Stopwatch.GetTimestamp() - start;
                     token.ThrowIfCancellationRequested();
-                    CopyCore(original, width, result, scale, runner.OutputData, col, row);
+                    if (!config.OpaqueVideo || scale != 2 || !VideoReduction.TryCopy(runner.OutputData, result, width, col, row))
+                        CopyCore(original, width, result, scale, runner.OutputData, col, row);
                     tiles?.Report(new(++done, total, provider));
                 }
                 token.ThrowIfCancellationRequested();
                 return (result, Get(config.Kind).Name + " · " + provider,
                     new(total, halo, reused, init, 1000d * ticks / Stopwatch.Frequency, provider));
             }
-            catch (Exception ex) when (ex is OnnxRuntimeException or EntryPointNotFoundException or OutOfMemoryException)
+            catch (Exception ex) when (ex is OnnxRuntimeException or EntryPointNotFoundException or OutOfMemoryException or DllNotFoundException or BadImageFormatException)
             {
                 Release();
                 token.ThrowIfCancellationRequested();
+                if (config.RequireGpu) throw new GraphicsFailure(ex);
                 if (!gpu) throw;
                 // Recompute the entire frame to avoid mixing providers across a seam.
                 gpu = false;
