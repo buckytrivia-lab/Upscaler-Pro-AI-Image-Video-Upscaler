@@ -1,4 +1,4 @@
-﻿// Explicit opt-in Debug build only. Exercises live WinUI controls and production services.
+// Explicit opt-in Debug build only. Exercises live WinUI controls and production services.
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
@@ -63,19 +63,23 @@ public sealed partial class MainPage
             await Switch(true);
             Log(HardwareStatus.Text);
             Check(VideoModel.SelectedIndex==0 && Model.SelectedIndex==0,"Independent model defaults");
+            Check(Formats.Visibility==Visibility.Visible,"Format guidance visible");
+            await ShowNotice("Supported video input",Video.Media.Requirements);
+            Check(dialogCount==1 && dialogTitle=="Supported video input","Compatibility dialog");
+            dialogCount=0;
             Recursive.IsChecked=true;
             await Import(videos,[src]);
-            Check(videos.Items.Count==4 && videos.Items.Count(j=>j.State==JobState.Waiting)==2 &&
+            Check(videos.Items.Count==3 && videos.Items.Count(j=>j.State==JobState.Waiting)==3 &&
                 dialogTitle=="Video import summary" && dialogCount==1,"Recursive AVI, WMV and two same-name MP4s");
             string sample=Path.Combine(src,"pair.mp4");
             await Import(videos,[Path.Combine(src,".","PAIR.MP4")]);
-            Check(dialogTitle=="Video already added" && videos.Items.Count==4,"Exact duplicate");
+            Check(dialogTitle=="Video already added" && videos.Items.Count==3,"Exact duplicate");
             shell.RequestedTheme=ElementTheme.Dark;
             await Import(videos,[Path.Combine(src,"missing.mp4")]);
             Check(dialogTitle=="Unable to open file","Missing file");
             ClearList(Clear,null!);
-            await Import(videos,[Path.Combine(src,"test.avi")]);
-            Check(dialogTitle=="Unsupported video" && videos.Items.Single().State==JobState.Unsupported,"Uncompressed AVI listed");
+            await Import(videos,[Path.Combine(src,"pair.wmv")]);
+            Check(dialogTitle=="Unsupported video" && videos.Items.Count==0,"VC-1 rejected before insertion");
             ClearList(Clear,null!);
             var data=new DataPackage();
             data.SetStorageItems(new IStorageItem[]{await StorageFile.GetFileFromPathAsync(sample),
@@ -140,6 +144,27 @@ public sealed partial class MainPage
             await RunBatch();
             foreach(var current in videos.Items) Log(current.Label+" "+current.Saved);
             Check(videos.Items[0].State==JobState.Failed && videos.Items[1].Ready,"Changed source rejected, subsequent native motion export completed");
+            string audio=Path.Combine(tests,"Video","obj","audio2");
+            if(Directory.Exists(audio))
+            {
+                ClearList(Clear,null!);
+                shell.RequestedTheme=ElementTheme.Default;
+                await Import(videos,[audio]);
+                Check(videos.Items.Count==5,"PCM AVI and AAC variants");
+                await RunBatch();
+                foreach(var item in videos.Items) Log(item.Label+" "+item.Saved);
+                Check(videos.Items.All(j=>j.Ready),"Audio matrix AI exports");
+            }
+            var optional=Path.Combine(tests,"Video","obj","F2-inputs");
+            if(Directory.Exists(optional))
+            {
+                ClearList(Clear,null!);
+                await Import(videos,[optional]);
+                Check(videos.Items.Count==2,"MP3 AVI and six-channel AAC accepted");
+                await RunBatch();
+                foreach(var item in videos.Items) Log(item.Label+" "+item.Saved);
+                Check(videos.Items.All(j=>j.Ready),"MP3 and downmix exports");
+            }
             Log("DONE");
         }
         catch(Exception ex)

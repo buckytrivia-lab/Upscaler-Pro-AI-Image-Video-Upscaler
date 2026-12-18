@@ -118,7 +118,9 @@ internal sealed unsafe partial class Media
     }
 
     private static readonly System.Collections.Generic.HashSet<string> AudioFormats = ["AAC", "PCM", "MP3"];
-    internal static string Requirements => "Progressive 8-bit SDR H.264 (Baseline, Main or High), constant frame rate, square pixels, no rotation. Verified in MP4. Silent or one mono/stereo track at 44.1 or 48 kHz. Native decoder required. Audio candidates: " + string.Join(", ", AudioFormats) + ".";
+    private const string VerifiedContainers = "MP4 / AVI";
+    internal const string Summary = VerifiedContainers + " · Details";
+    internal static string Requirements => VerifiedContainers + "\nProgressive 8-bit SDR H.264 (Baseline, Main or High), constant frame rate, square pixels, no rotation. Verified in MP4. Uncompressed progressive RGB24 AVI also supported. Silent or one mono/stereo track at 44.1 or 48 kHz. Six-channel AAC is converted to stereo. Native decoder required. Audio: " + string.Join(", ", AudioFormats) + ".";
 
     internal static string ContainerName(Stream file)
     {
@@ -185,7 +187,7 @@ internal sealed unsafe partial class Media
                     audio = sub == Sub("00001610") ? "AAC" : sub == Sub("00000055") ? "MP3" :
                         sub == Sub("00000001") ? "PCM" : sub == Sub("000000ff") ? "Raw AAC" : sub == Sub("00000161") ? "WMA2" : $"Subtype {sub:D}";
                     if (!AudioFormats.Contains(audio)) problem ??= $"Unsupported audio codec ({audio}).";
-                    else if (channels is not (1 or 2) && !(channels == 6 && audio == "AAC")) problem ??= "Only mono and stereo audio are supported.";
+                    else if (channels is not (1 or 2) && !(channels == 6 && audio == "AAC")) problem ??= "Use mono, stereo or six-channel AAC.";
                     else if (hz is not (44100 or 48000)) problem ??= $"Unsupported audio rate ({hz} Hz).";
                     continue;
                 }
@@ -205,7 +207,8 @@ internal sealed unsafe partial class Media
                     problem = "Non-square video pixels are unsupported.";
                 profile = Profile(type, out bool frameOnly);
                 interlace = Number(type, new("e2724bb8-e676-4806-b4b2-a8d6efb44ccd"), 0);
-                if (sub != Sub("34363248")) problem = $"Unsupported video codec ({codec}). Export requires H.264.";
+                if (codec == "RGB24") frameOnly = interlace == 2;
+                else if (sub != Sub("34363248")) problem = $"Video codec {codec} is not validated for AI export.";
                 else if (profile is not (66 or 77 or 100)) problem = "Unsupported or unknown H.264 profile or bit depth. Use 8-bit SDR.";
                 if (!frameOnly || interlace is not (2 or 7)) problem ??= "Interlaced or unknown scan mode. Use progressive video.";
                 if (Number(type, new("c380465d-2271-428c-9b83-ecea3b4a85c1"), 0) != 0)
@@ -219,7 +222,9 @@ internal sealed unsafe partial class Media
         if (w < 1 || h < 1) throw new NotSupportedException("No readable video stream.");
         if (videos != 1 || audios > 1) problem = "Only one video and at most one audio track are supported.";
         if (duration <= 0 || rate >> 32 <= 0 || (uint)rate == 0) problem ??= "Missing duration or frame rate.";
-        return new(w, h, rate, duration, audios == 1, codec, profile, interlace, problem, ContainerName(file), audio, hz, channels);
+        string container = ContainerName(file);
+        if (codec == "RGB24" && container != "AVI") problem ??= "RGB24 is verified only in AVI.";
+        return new(w, h, rate, duration, audios == 1, codec, profile, interlace, problem, container, audio, hz, channels);
     }
 
     [DllImport("ole32.dll")]

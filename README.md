@@ -27,10 +27,11 @@ Start with [session rules](AGENTS.md) and [shared standards](WINDOWS_APP_STANDAR
 
 ## Video Upscale · Phase F
 
-Choose Add videos, Add folder or drop local files. A video can be listed even if its codec cannot be exported. Check the reason beneath its name. The picker accepts all extensions for inspection. Windows must be able to open the actual media streams.
+Choose Add videos, Add folder or drop local files. Choose MP4 / AVI · Details for compatibility information. Windows checks the streams and timing in the background before adding files. Large videos can take time to check. Unsupported files stay outside the queue. A valid file can still need a lower output scale.
 
-- Verified input is progressive 8-bit SDR H.264 MP4 with constant timing, square pixels, no rotation and either no audio or one 48 kHz stereo AAC track. The encoder re-encodes supported audio. No audio is added to silent video.
-- AVI (uncompressed RGB), WMV (VC-1) and WebM (VP8) were imported for inspection only. MOV, M4V and MKV are probed, with no general compatibility guarantee. HDR, unusual bit depths, variable timing, interlace, rotation and extra tracks are outside the validated path.
+- Tested video inputs include progressive 8-bit SDR H.264 MP4 (Baseline, Main, High) and uncompressed RGB24 AVI. Use constant timing, square pixels and no rotation.
+- Silent video stays silent. Tested audio includes mono and stereo AAC at 44.1 and 48 kHz, mono PCM at 44.1 kHz and stereo MP3 at 48 kHz. Six-channel AAC is downmixed to stereo. Audio is encoded as AAC. Native decoding, track layout and timestamps must pass validation.
+- A container name alone does not guarantee support. The tested H.264 AVI, WMV and VP8 WebM files failed validation. MOV, M4V and MKV are inspected without a general support claim. HDR, interlace, unsupported bit depths, variable timing and extra tracks are excluded.
 - QuickSRNetSmall is the default. Choose QuickSRNetLarge for the alternative model. Both work offline. Video requires a successful DirectML model run. Image CPU fallback is unchanged. Processing times can substantially exceed playback time.
 - Select 2×, 3× or 4×, video quality and Save to. Output is H.264 MP4 with even dimensions up to 3840 × 2160 or portrait equivalent, subject to device, encoder, memory and disk checks. Hardware encoding is requested when available. The encoder is independent of GPU AI acceleration.
 - Start Upscale videos. The app checks the source, processes frames, finalizes and reopens the full output before publishing. The bar shows frame work. Estimates exclude finalization and verification. Use X to cancel a running file or remove a row. Retry requeues a failed or cancelled video. Video Compare remains disabled until a later milestone.

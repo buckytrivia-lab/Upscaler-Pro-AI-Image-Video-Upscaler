@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using Windows.Graphics.Imaging;
 using Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 
@@ -25,6 +25,11 @@ catch (Exception error)
 
 static async Task RunAsync(string[] args)
 {
+    if(args.FirstOrDefault()=="--decoders")
+    {
+        Media.DecoderInventory();
+        return;
+    }
     if(args.FirstOrDefault()=="--production")
     {
         var source=Path.GetFullPath(args[2]);
@@ -48,6 +53,140 @@ static async Task RunAsync(string[] args)
     if(args.FirstOrDefault()=="--fixtures")
     {
         await Fixtures.Prepare(args[1],args[2]);
+        return;
+    }
+    // Test-only crops. The UI never performs inference for comparison.
+    if(args.FirstOrDefault()=="--crops")
+    {
+        using var lifetime=new MediaLifetime();
+        string folder=Directory.CreateDirectory(args[2]).FullName;
+        var path=Path.GetFullPath(args[3]);
+        var info=Media.Inspect(path);
+        int w=info.Width,h=info.Height;
+        using var reader=new Media();
+        reader.Open(path,w,h,false,true,info.Rate);
+        var frame=new byte[w*h*4];
+        var output=new byte[frame.Length*4];
+        const int width=256,height=152;
+        var sheet=new byte[width*4*height*3*4];
+        int start=int.Parse(args[4]);
+        int cx=args.Length>5?int.Parse(args[5]):w/2,cy=args.Length>6?int.Parse(args[6]):h/2;
+        if(cx<width/2 || cy<height/2 || cx>w-width/2 || cy>h-height/2)
+            throw new ArgumentOutOfRangeException(nameof(args));
+        for(int n=0;n<start+3;n++)
+        {
+            if(reader.Read(frame,Array.Empty<byte>()).Stream!=0) throw new InvalidDataException();
+            if(n<start) continue;
+            for(int k=3;k<frame.Length;k+=4) frame[k]=255;
+            for(int j=0;j<4;j++)
+            {
+                if(j>=2)
+                {
+                    var model=QuickModel.Resolve(Path.GetFullPath(args[1]),Path.Combine(folder,"cache"),default,
+                        j==2?Enhancement.Fast:Enhancement.General);
+                    var gpu=GraphicsProbe.Find(model,default,null) ?? throw new NoVideoGpuException();
+                    var strict=model with {Adapter=gpu.Index,PreferDirectML=true,RequireGpu=true,OpaqueVideo=true};
+                    QuickModel.Run(strict,frame,w,h,2,default,null,null,destination:output);
+                }
+                for(int y=0;y<height;y++)
+                for(int x=0;x<width;x++)
+                for(int c=0;c<3;c++)
+                {
+                    int u=2*cx-width/2+x,v=2*cy-height/2+y;
+                    int dest=(((n-start)*height+y)*width*4+j*width+x)*4+c;
+                    if(j==0) sheet[dest]=frame[((cy-height/2+y)*w+cx-width/2+x)*4+c];
+                    else if(j==1)
+                    {
+                        int i=(v/2*w+u/2)*4+c,dx=u%2==0?-4:4,dy=v%2==0?-4*w:4*w;
+                        sheet[dest]=(byte)((9*frame[i]+3*frame[i+dx]+3*frame[i+dy]+frame[i+dx+dy]+8)/16);
+                    }
+                    else sheet[dest]=output[(v*w*2+u)*4+c];
+                }
+            }
+        }
+        QuickModel.Release();
+        using var file=File.Open(Path.Combine(folder,Path.GetFileName(path)+".png"),FileMode.CreateNew,FileAccess.ReadWrite);
+        using var target=file.AsRandomAccessStream();
+        var encoder=await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId,target);
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Ignore,width*4,height*3,96,96,sheet);
+        await encoder.FlushAsync();
+        return;
+    }
+    if(args.FirstOrDefault()=="--verify-bars")
+    {
+        using var lifetime=new MediaLifetime();
+        var path=Path.GetFullPath(args[1]);
+        var info=Media.Inspect(path);
+        if(info.Width!=128 || info.Height!=96 || info.AudioCodec!="AAC" || info.Hz!=44100 || info.Channels!=1)
+            throw new InvalidDataException("Unexpected AV output");
+        using var reader=new Media();
+        reader.Open(path,128,96,false,false,info.Rate,hz:info.Hz,channels:1);
+        byte[] frame=new byte[128*96*4],pcm=new byte[65536];
+        int count=0,crossings=0,previous=0,position=0,first=-1,last=0;
+        while(true)
+        {
+            var (stream,length,_,_)=reader.Read(frame,pcm);
+            if(stream<0) break;
+            if(stream==0)
+            {
+                int top=(24*128+64)*4,bottom=(72*128+64)*4;
+                if(frame[top+2]<170 || frame[top]>55 || frame[bottom]<170 || frame[bottom+2]>55 ||
+                    Math.Abs(frame[top+1]-32*count)>32) throw new InvalidDataException("Color, orientation or frame order changed");
+                count++;
+            }
+            else for(int i=0;i<length;i+=2)
+            {
+                int sample=BitConverter.ToInt16(pcm,i);
+                if(sample>2000 && previous<0)
+                {
+                    if(first<0) first=position;
+                    last=position;
+                    crossings++;
+                }
+                position++;
+                if(Math.Abs(sample)>2000) previous=sample;
+            }
+        }
+        // AAC priming and end padding affect the number of audible cycles.
+        // Check pitch independently from onset and end alignment.
+        double frequency=(crossings-1)*44100d/(last-first);
+        Console.WriteLine($"frames={count} crossings={crossings} Hz={frequency:F2} onset={first/44.1:F1}ms end={(position-last)/44.1:F1}ms");
+        if(count!=6 || first<0 || first>1103 || position-last>1103 || Math.Abs(frequency-440)>1) throw new InvalidDataException("Missing video or changed tone");
+        return;
+    }
+    if(args.FirstOrDefault()=="--mp3-avi")
+    {
+        await Fixtures.Mp3Avi(args[1],args[2]);
+        return;
+    }
+    if(args.FirstOrDefault()=="--audio-fixtures")
+    {
+        using var lifetime=new MediaLifetime();
+        string folder=Directory.CreateDirectory(args[1]).FullName;
+        Fixtures.RawAvi(Path.Combine(folder,"tone.avi"),true);
+        foreach(int hz in new[]{44100,48000})
+        foreach(int channels in new[]{1,2})
+        {
+            string path=Path.Combine(folder,$"tone-{hz}-{channels}.mp4");
+            using(var sink=new Media())
+            {
+                sink.Open(path,160,96,true,hz:hz,channels:channels,exclusive:true);
+                byte[] pixels=new byte[160*96*4];
+                short[] tone=new short[hz/10*channels];
+                for(int i=0;i<tone.Length;i++) tone[i]=(short)(10000*Math.Sin(2*Math.PI*440*(i/channels)/hz));
+                for(int i=0;i<10;i++)
+                {
+                    Array.Fill(pixels,(byte)(20*i));
+                    sink.Write(0,pixels,i*1000000,1000000);
+                    sink.Write(1,MemoryMarshal.AsBytes(tone.AsSpan()),i*1000000,1000000);
+                }
+                sink.Finish();
+            }
+            var info=Media.Inspect(path);
+            Console.WriteLine(info);
+            if(info.Problem!=null || info.Hz!=hz || info.Channels!=channels) throw new InvalidDataException();
+            VideoProcessor.ValidateImport(path,info,default);
+        }
         return;
     }
     if(args.FirstOrDefault()=="--audio-check")

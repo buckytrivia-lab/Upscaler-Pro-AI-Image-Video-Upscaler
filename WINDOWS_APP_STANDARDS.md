@@ -135,3 +135,9 @@ Verify boundaries against an independent single-window reference and a shifted g
 - Use normalized full paths with Windows case-insensitive comparison per queue. Reserve a path only after inspection succeeds. Never report a metadata or decoder failure as a duplicate. Consolidate batch errors by reason and avoid popups on all-success imports.
 - A picker extension and Shell properties are not stream validation. Distinguish container recognition, readable metadata, decodable streams and safe export. Inspect native metadata before conversion. Reject unverified transformations, preserve audio and timing, and reopen completed media before publication.
 - Test real containers separately from renamed extension probes. When changing a named XAML control's type, regenerate stale XAML bindings if the incremental compiler retains an old cast. Keep packaged test drivers opt-in and out of normal builds.
+
+## Import feedback and native dialogs
+
+- Validate actual streams off the UI thread before reserving a queue path. Keep source rejection separate from output settings that can be corrected. Never count rejected items. Report detected metadata, unknown fields and corrective actions in one scrollable summary. Avoid exposing unnecessary paths.
+- Share one compatibility description between guidance and errors. Acknowledge successful imports through the queue without a modal dialog.
+- Assign the themed native accent style explicitly to the relevant ContentDialog action, including a sole Close action. Check the rendered button, hover, press, keyboard focus, disabled state and contrast themes in the packaged application. App-level accent brushes alone do not prove the effective dialog style.

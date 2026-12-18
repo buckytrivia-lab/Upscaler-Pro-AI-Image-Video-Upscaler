@@ -98,9 +98,10 @@ public sealed partial class MainPage
             string detected = info?.Description ?? $"Detected format: {container}\nVideo codec: Unidentified\nAudio: Unidentified";
             string reason = ex switch
             {
-                NotSupportedException or InvalidDataException or VideoTimingException => ex.Message,
+                NotSupportedException or InvalidDataException => ex.Message,
                 _ => $"Windows could not decode the file. Check the codec or file integrity (0x{ex.HResult:X8})."
             };
+            if (info?.Channels == 6) detected += " (stereo output)";
             throw new NotSupportedException($"\n{detected}\n{reason}", ex);
         }
     }

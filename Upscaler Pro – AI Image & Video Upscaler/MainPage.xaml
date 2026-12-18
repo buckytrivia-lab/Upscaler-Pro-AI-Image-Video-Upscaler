@@ -141,6 +141,8 @@
                 </Grid>
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="10">
                     <CheckBox x:Name="Recursive" Content="Include subfolders"/>
+                    <Button x:Name="Formats" Click="ShowFormats" Style="{StaticResource SubtleButtonStyle}"
+                            AutomationProperties.Name="Supported video formats" Visibility="Collapsed"/>
                     <Button x:Name="StopImport" Content="Stop import" Visibility="Collapsed" Click="StopAdding"/>
                 </StackPanel>
                 <Grid Grid.Row="3" RowDefinitions="Auto,*" SizeChanged="ListSize">

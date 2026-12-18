@@ -34,11 +34,12 @@ internal static class VideoProcessor
         finally { ImageProcessor.Gate.Release(); }
     }
 
-    private sealed class Timeline
+    private sealed class Timeline(VideoInfo format)
     {
         internal long Count, Start, End, AudioStart, AudioEnd;
         internal int Blocks;
         internal bool Preroll;
+        internal long LeadingGap;
 
         internal void Add(int index, long pts, long duration)
         {
@@ -53,8 +54,14 @@ internal static class VideoProcessor
                 if (Blocks++ == 0) AudioStart = pts;
                 // MF can clamp the negative timestamp of a priming AAC packet to zero.
                 // Recognize just one completely overlapping leading packet.
-                else if (Blocks == 2 && pts == 0 && AudioStart == 0 && AudioEnd == duration)
+                else if (format.AudioCodec == "AAC" && Blocks == 2 && pts == 0 && AudioStart == 0 &&
+                    AudioEnd == duration && Math.Abs(duration * (double)format.Hz / 1e7 - 1024) < 1)
                     Preroll = true;
+                // The Windows MP3 decoder trims 528 samples from the first block.
+                // Preserve subsequent timestamps by filling only this measured gap.
+                else if (format.AudioCodec == "MP3" && Blocks == 2 &&
+                    Math.Abs((pts - AudioEnd) * (double)format.Hz / 1e7 - 528) < 0.1)
+                    LeadingGap = pts - AudioEnd;
                 else if (Math.Abs(pts - AudioEnd) > 10000) throw new VideoTimingException("Discontinuous audio is unsupported.");
                 AudioEnd = checked(pts + duration);
             }
@@ -86,7 +93,7 @@ internal static class VideoProcessor
     {
         using var reader = new Media();
         reader.Open(path, info.Width, info.Height, false, !info.Audio, info.Rate, hz: info.Hz, channels: info.OutputChannels);
-        var timeline = new Timeline();
+        var timeline = new Timeline(info);
         var tick = Stopwatch.StartNew();
         while (true)
         {
@@ -143,17 +150,27 @@ internal static class VideoProcessor
                 reader.Open(source, info.Width, info.Height, false, !info.Audio, info.Rate, hz: info.Hz, channels: info.OutputChannels);
                 // Negotiate encoder input and output before the first source frame goes through AI.
                 sink.Open(temp, w, h, true, !info.Audio, info.Rate, hz: info.Hz, channels: info.OutputChannels, bitrate: bitrate, exclusive: true);
-                var timeline = new Timeline();
+                var timeline = new Timeline(info);
                 long last = -250;
-                while (true)
+                // Preflight reached EOF under the same read lock. Do not ask MF
+                // for another sample after both verified streams are exhausted.
+                while (timeline.Count < original.Count || timeline.Blocks < original.Blocks)
                 {
                     token.ThrowIfCancellationRequested();
-                    var (stream, len, pts, duration) = reader.Read(input, pcm);
-                    if (stream < 0) break;
+                    (int stream, int len, long pts, long duration) sample;
+                    try { sample = reader.Read(input, pcm); }
+                    catch (COMException ex)
+                    {
+                        throw new InvalidDataException($"Decoder failed after {timeline.Count} frames and {timeline.Blocks} audio packets (0x{ex.HResult:X8}).", ex);
+                    }
+                    var (stream, len, pts, duration) = sample;
+                    if (stream < 0) throw new InvalidDataException("Source ended before the verified sample count.");
                     timeline.Add(stream, pts, duration);
                     if (stream == 1)
                     {
                         if (original.Preroll && timeline.Blocks == 1) continue;
+                        if (timeline.Blocks == 2 && timeline.LeadingGap > 0)
+                            sink.Write(1, new byte[528 * info.OutputChannels * 2], pts - timeline.LeadingGap, timeline.LeadingGap);
                         sink.Write(1, pcm.AsSpan(0, len), pts, duration);
                         continue;
                     }

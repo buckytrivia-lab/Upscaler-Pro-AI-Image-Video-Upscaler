@@ -120,6 +120,8 @@ public sealed partial class MainPage : Page
         Files.Items.Clear();
         foreach (var job in page.Items) Files.Items.Add(job);
         Recursive.IsChecked = page.Recursive;
+        Formats.Visibility = page.Video ? Visibility.Visible : Visibility.Collapsed;
+        Formats.Content = Media.Summary;
         Heading.Text = page.Video ? "Video Upscale" : "Image Upscale";
         HeadingIcon.Symbol = page.Video ? Symbol.Video : Symbol.Pictures;
         UpdateHardware();
@@ -127,7 +129,7 @@ public sealed partial class MainPage : Page
         Empty.Text = page.Video ? "Drop videos or folders here" : "Drop PNG or JPEG images or folders here";
         Model.Visibility = Format.Visibility = Visible(!page.Video);
         VideoModel.Visibility = VideoFormat.Visibility = Visible(page.Video);
-        OutputNote.Text = page.Video ? "H.264 · Stereo AAC when present · GPU required" :
+        OutputNote.Text = page.Video ? "H.264 · AAC when present · GPU required" :
             "8-bit sRGB · 96 DPI · Metadata omitted. Keep transparency with PNG. Existing files are preserved.";
         DisplayScale();
         Refresh();

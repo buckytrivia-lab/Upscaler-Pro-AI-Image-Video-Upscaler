@@ -162,14 +162,14 @@ internal sealed unsafe partial class Media : IDisposable
             Check(((delegate* unmanaged<nint, Guid*, Guid*, int>)Slot(type, 10))(type, &key, &codec));
             int rotation = Number(type, new("c380465d-2271-428c-9b83-ecea3b4a85c1"), 0);
             int transfer = Number(type, new("5fb0fce9-be5c-4935-a811-ec838f8eed93"), 0);
-            CheckFormat(codec == Sub("34363248"), rotation, transfer);
+            CheckFormat(codec == Sub("34363248") || codec == Sub("00000014"), rotation, transfer);
         }
         finally { Free(type); }
     }
 
-    internal static void CheckFormat(bool h264, int rotation, int transfer)
+    internal static void CheckFormat(bool supported, int rotation, int transfer)
     {
-        if (!h264) throw new NotSupportedException("Video export currently requires H.264.");
+        if (!supported) throw new NotSupportedException("No validated decoder for this video stream.");
         if (rotation != 0) throw new NotSupportedException("Rotated video requires orientation processing.");
         if (transfer is 15 or 16) throw new NotSupportedException("PQ and HLG video require an HDR pipeline.");
     }

@@ -1,9 +1,23 @@
-﻿global using Upscaler_Pro___AI_Image___Video_Upscaler.Video;
+global using Upscaler_Pro___AI_Image___Video_Upscaler.Video;
 using System.Runtime.InteropServices;
 namespace Upscaler_Pro___AI_Image___Video_Upscaler.Video;
 internal sealed unsafe partial class Media
 {
     [DllImport(Platform)] static extern int MFTEnumEx(Guid category, int flags, nint input, Guid* output, out nint list, out int count);
+    internal static void DecoderInventory()
+    {
+        using var lifetime=new MediaLifetime();
+        Guid* types=stackalloc Guid[] { Sub("73646976"), Guid.Empty };
+        foreach(string code in new[]{"H264","HEVC","WMV2","WVC1","MP4V","VP80","VP90"})
+        {
+            types[1]=Sub(BitConverter.ToUInt32(System.Text.Encoding.ASCII.GetBytes(code)).ToString("X8"));
+            Check(MFTEnumEx(new("d6c02d4b-6833-45b4-971a-05a4b04bab91"),0x3F,(nint)types,null,out var list,out int count));
+            for(int i=0;i<count;i++) Free(((nint*)list)[i]);
+            Marshal.FreeCoTaskMem(list);
+            Console.WriteLine($"{code} decoder registrations: {count}");
+        }
+    }
+
     internal static int HardwareEncoders()
     {
         Guid* types = stackalloc Guid[] { Sub("73646976"), Sub("34363248") };
