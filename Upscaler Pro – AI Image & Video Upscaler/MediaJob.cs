@@ -1,13 +1,14 @@
 using System;
 using System.ComponentModel;
 using System.IO;
+using Upscaler_Pro___AI_Image___Video_Upscaler.Video;
 using Microsoft.UI.Xaml;
 using Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 
 namespace Upscaler_Pro___AI_Image___Video_Upscaler;
 
-internal enum JobState { Waiting, Processing, Completed, Failed, Unsupported, Removed }
-internal sealed record JobSettings(int Scale, Enhancement Model, OutputFormat Format, string Folder, bool DefaultFolder);
+internal enum JobState { Waiting, Processing, Completed, Failed, Cancelled, Unsupported, Removed }
+internal sealed record JobSettings(int Scale, Enhancement Model, OutputFormat Format, string Folder, bool DefaultFolder, int Quality=1);
 
 public sealed partial class MediaJob : INotifyPropertyChanged
 {
@@ -19,6 +20,13 @@ public sealed partial class MediaJob : INotifyPropertyChanged
     internal long Revision { get; }
     internal long Bytes { get; }
     private readonly string? duration;
+    internal VideoInfo? Clip { get; private set; }
+    internal void RejectVideo(string reason)
+    {
+        if (Clip != null) Clip=Clip with { Problem=reason };
+        Update(JobState.Unsupported, reason);
+    }
+    internal string CompareHint => Clip != null ? "Video comparison unavailable" : "Compare after AI export";
     internal JobState State { get; private set; }
     internal JobSettings? Snapshot { get; set; }
     internal ImageResult? Result { get; set; }
@@ -30,8 +38,10 @@ public sealed partial class MediaJob : INotifyPropertyChanged
         set
         {
             scale = value;
-            if (duration != null || State is not (JobState.Waiting or JobState.Unsupported)) return;
-            if (!ImageProcessor.FitsBuffers(Width, Height, value))
+            if (State is not (JobState.Waiting or JobState.Unsupported)) return;
+            if (Clip?.ScaleIssue(value) is string issue)
+                Update(JobState.Unsupported, issue);
+            else if (!ImageProcessor.FitsBuffers(Width, Height, value))
                 Update(JobState.Unsupported, "Output exceeds buffer capacity. Choose a smaller scale.");
             else if (State == JobState.Unsupported) Update(JobState.Waiting, "Queued");
         }
@@ -43,7 +53,7 @@ public sealed partial class MediaJob : INotifyPropertyChanged
     public bool CanCompare { get; private set; }
     internal async System.Threading.Tasks.Task CheckOutputAsync()
     {
-        if (!Ready) return;
+        if (!Ready || Clip != null) return;
         string path = Saved;
         bool available = await System.Threading.Tasks.Task.Run(() =>
         {
@@ -65,33 +75,30 @@ public sealed partial class MediaJob : INotifyPropertyChanged
     };
     public string Saved => Result?.Path ?? "";
     public Visibility Finished => Ready ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility Failed => State == JobState.Failed ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility Failed => State is JobState.Failed or JobState.Cancelled ? Visibility.Visible : Visibility.Collapsed;
     public Visibility Running => State == JobState.Processing ? Visibility.Visible : Visibility.Collapsed;
     public string ActionName => State == JobState.Processing ? "Cancel job" : "Remove from queue";
     public string FileType => Path.GetExtension(Source).TrimStart('.').ToUpperInvariant();
     public string FileSize => Bytes >= 1048576 ? $"{Bytes / 1048576d:N2} MB" : $"{Bytes / 1024d:N1} KB";
     public string Resolution => $"{Width} × {Height}";
     public string UpscaleResolution => Result is { } result ? $"{result.Width} × {result.Height}"
-        : duration != null || State == JobState.Unsupported ? "—" : $"{Width * Scale} × {Height * Scale}";
+        : Width==0 || Height==0 ? "—" : $"{(long)Width * Scale} × {(long)Height * Scale}";
     public string Duration => duration ?? "";
     public Visibility ShowDuration => duration == null ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility ShowDetails => State is JobState.Failed or JobState.Processing or JobState.Completed
+    public Visibility ShowDetails => State is JobState.Failed or JobState.Cancelled or JobState.Processing or JobState.Completed or JobState.Unsupported
         ? Visibility.Visible : Visibility.Collapsed;
 
-    internal MediaJob(FileInfo file, uint width, uint height, string? videoDuration)
+    internal MediaJob(FileInfo file, uint width, uint height, VideoInfo? clip)
     {
         Source = file.FullName;
         Revision = file.LastWriteTimeUtc.Ticks;
         Bytes = file.Length;
         Width = width;
         Height = height;
-        duration = videoDuration;
+        Clip = clip;
+        duration = clip == null ? null : clip.Duration <= 0 ? "Duration unavailable" :
+            TimeSpan.FromTicks(clip.Duration).ToString(@"hh\:mm\:ss");
         Label = "Queued";
-        if (duration != null)
-        {
-            State = JobState.Unsupported;
-            Label = "Video processing unavailable";
-        }
     }
 
     internal void Update(JobState state, string label)

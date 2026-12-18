@@ -8,6 +8,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Upscaler Pro – AI Image &amp; Video Upscaler/Video/*.cs" />
     <Compile Include="../../Upscaler Pro – AI Image &amp; Video Upscaler/Imaging/*.cs" />
     <Compile Include="../../Upscaler Pro – AI Image &amp; Video Upscaler/OutputSettings.cs" />
     <PackageReference Include="System.Numerics.Tensors" Version="9.0.0" />

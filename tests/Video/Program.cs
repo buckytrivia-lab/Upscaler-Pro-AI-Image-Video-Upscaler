@@ -25,6 +25,38 @@ catch (Exception error)
 
 static async Task RunAsync(string[] args)
 {
+    if(args.FirstOrDefault()=="--production")
+    {
+        var source=Path.GetFullPath(args[2]);
+        var folder=Directory.CreateDirectory(args[3]).FullName;
+        var model=QuickModel.Resolve(Path.GetFullPath(args[1]),Path.Combine(folder,"cache"),default,
+            args[4]=="large"?Enhancement.General:Enhancement.Fast);
+        try
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            var result=VideoProcessor.Export(source,folder,new(int.Parse(args[5]),model.Kind,1),model,default);
+            Console.WriteLine($"{result} seconds={clock.Elapsed.TotalSeconds:F3} bytes={new FileInfo(result.Path).Length}");
+        }
+        finally { QuickModel.Release(); }
+        return;
+    }
+    if(args.FirstOrDefault()=="--safety")
+    {
+        VideoSafety.Check(args[1],Path.GetFullPath(args[2]),args[3]);
+        return;
+    }
+    if(args.FirstOrDefault()=="--fixtures")
+    {
+        await Fixtures.Prepare(args[1],args[2]);
+        return;
+    }
+    if(args.FirstOrDefault()=="--streams")
+    {
+        foreach(var path in args.Skip(1))
+            try { Console.WriteLine($"{Path.GetFileName(path)} {Media.Inspect(Path.GetFullPath(path))}"); }
+            catch(Exception e) { Console.WriteLine($"{path} {e.HResult:X8} {e.Message}"); }
+        return;
+    }
     if (args.Length < 2)
         throw new ArgumentException("Expected model assets and fixture directories. Use --suite only for a full run.");
     bool scene=args.Contains("--scene");
@@ -78,6 +110,11 @@ static async Task RunAsync(string[] args)
                 }
                 Console.WriteLine($"D3D requested={dxva} frames={n} readMs={elapsed:F1} hash={Convert.ToHexString(hash.GetHashAndReset())}");
             }
+            return;
+        }
+        if(args[0]=="--verify-motion")
+        {
+            InspectFrames.Timeline(Path.GetFullPath("tests/Video/obj/flower.mp4"),Path.GetFullPath(args[1]));
             return;
         }
         if(args[0]=="--verify-native")

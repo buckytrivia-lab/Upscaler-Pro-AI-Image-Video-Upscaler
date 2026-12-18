@@ -238,3 +238,24 @@ GTX 1650, Ryzen 5 4600H, x64 Release, same Phase E fixtures and timing boundarie
 - Estimated host tensor traffic per tile from shape and FP32 size is 192 KiB input and 3 MiB output. Actual PCIe bytes, individual transfer time and GPU-resident execution were not measured. No claim of zero-copy. Codec API calls were about 6% of the short Small 4K job. A second in-flight frame or parallel inference would increase memory without a demonstrated payoff.
 - First-frame cancellation through cleanup 49.37 ms. Empty inventory and injected GPU allocation failure after tile two rejected video, left no partial output and preserved source and existing destination. Physical device loss remains untested. Native source and saved Phase E results rechecked with the new guards, 150 frames per output at 30000/1001, maximum PTS deviation 5 µs. No new native clip speed claim.
 - Reproduction switches for tests/Video are --suite, --long (Small), --long --both, --pair (now reused buffer scalar vs SIMD), --scalar and --fault (now GPU-only failure isolation). --verify-native takes the Phase E native output directory as second argument. The decoder-only command does not run AI.
+
+## Phase F · integrated video processing
+
+GTX 1650, x64, DirectML, balanced quality unless indicated. The service now includes a complete source preflight decode, hardware check, new exclusive temporary output and full output validation. The console driver uses the production service and the packaged check uses the WinUI scheduler. Console timings include service activation but exclude model installation. Compare like-for-like carefully. Earlier experimental timings did not include all production checks.
+
+| Execution | Model | Source → output | Frames | Elapsed | Effective FPS |
+|---|---|---|---:|---:|---:|
+|Release service|Small|640×480 → 1280×960|6|2.428 s|2.47|
+|Release service|Large|640×480 → 1920×1440|6|4.703 s|1.28|
+|Release service|Small|640×480 → 2560×1920|6|3.219 s|1.86|
+|Release service|Small|1280×720 → 2560×1440|6|3.533 s|1.70|
+|Release service|Small|1920×1080 → 3840×2160|6|5.525 s|1.09|
+|Release service|Small|960×540 → 1920×1080 real motion|150|25.737 s|5.83|
+|Release service|Small|640×480 → 1280×960 sustained|300|32.355 s|9.27|
+|Packaged Debug|Small|640×480 → 1280×960 batch|6 each|2.3 s each|2.65 / 2.61|
+|Packaged Debug|Large|640×480 → 1920×1440|6|5.9 s|1.02|
+|Packaged Debug|Small|960×540 → 1920×1080 real motion|150|64.9 s|2.31|
+
+Effective console FPS is frames divided by measured wall time. Packaged FPS is reported by the service. Packaged Debug also passed 4× and cancellation. The real clip retained 30000/1001 fps, 150 ordered frames and a maximum PTS difference of 50 Windows ticks (5 µs) in an independent lockstep comparison of the packaged output. Audio ended at 5.0559999 s in both files, video at 5.0049999 and 5.0050050 s. Audio was re-encoded, not bit-identical. This is not a lip-sync guarantee for arbitrary content. The 30 s case used the existing synthetic AAC marker clip. The measured 9.27 FPS differs from 7.31 in E2 under different load and validation boundaries. No causal optimization claim.
+
+Actual inspection-only samples included raw RGB AVI 64×48, Windows-transcoded VC-1 WMV 800×480 and the [MDN VP8 WebM](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm) at 960×540. A genuine H.264 MP4 retained its stream classification under .mov, .m4v, .mkv, .webm, .avi and .wmv names. This only verifies extension independence. No native MOV or MKV container claim. Silent H.264 MP4 passed without adding an audio track. Both empty-adapter enumeration and failure injected after two GPU tiles preserved the input and pre-existing destination and left no temporary video. No physical device removal or disk exhaustion induced. The encoder preference is unchanged from Phase E2. No new proof of hardware decoding or universal hardware encoding.

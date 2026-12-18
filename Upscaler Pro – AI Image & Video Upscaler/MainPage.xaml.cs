@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using System.Threading.Channels;
+using Upscaler_Pro___AI_Image___Video_Upscaler.Video;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
@@ -24,11 +24,11 @@ public sealed partial class MainPage : Page
     {
         internal bool Video => video;
         internal readonly List<MediaJob> Items = [];
-        internal readonly HashSet<string> Paths = new(StringComparer.OrdinalIgnoreCase);
+        internal readonly HashSet<string> Paths = MediaImport.NewPaths();
         internal string? Folder;
         internal string Message = "";
         internal bool Recursive;
-        internal int Scale = 4;
+        internal int Scale = video ? 2 : 4;
         internal CancellationTokenSource? Import;
         internal string[] Extensions => Video ? MediaImport.Videos : MediaImport.Images;
     }
@@ -43,9 +43,13 @@ public sealed partial class MainPage : Page
 
     private readonly DispatcherTimer outputCheck = new() { Interval = TimeSpan.FromSeconds(2) };
 
+    partial void AttachSmoke();
+    partial void ObserveDialog(ContentDialog dialog);
+
     public MainPage()
     {
         InitializeComponent();
+        AttachSmoke();
         outputCheck.Tick += (_, _) => CheckVisibleOutputs();
     }
 
@@ -94,7 +98,7 @@ public sealed partial class MainPage : Page
     private void Closing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
     {
         foreach (var window in comparisons.Values.ToArray()) window.Close();
-        if (!scheduler.Busy && images.Import == null && videos.Import == null) return;
+        if (!scheduler.Busy && activeBatch==null && images.Import == null && videos.Import == null) return;
         args.Cancel = closing = true;
         scheduler.PauseRequested = true;
         scheduler.CancelCurrent();
@@ -123,7 +127,7 @@ public sealed partial class MainPage : Page
         Empty.Text = page.Video ? "Drop videos or folders here" : "Drop PNG or JPEG images or folders here";
         Model.Visibility = Format.Visibility = Visible(!page.Video);
         VideoModel.Visibility = VideoFormat.Visibility = Visible(page.Video);
-        OutputNote.Text = page.Video ? "Video export is unavailable." :
+        OutputNote.Text = page.Video ? "H.264 · Stereo AAC when present · GPU required" :
             "8-bit sRGB · 96 DPI · Metadata omitted. Keep transparency with PNG. Existing files are preserved.";
         DisplayScale();
         Refresh();
@@ -132,6 +136,8 @@ public sealed partial class MainPage : Page
     private readonly CancellationTokenSource probeLifetime = new();
     private readonly Dictionary<Enhancement, Task<GraphicsDevice?>> probes = [];
     private int hardwareRequest;
+    private bool videoGpu;
+    private Workspace? activeBatch;
 
     private async void UpdateHardware()
     {
@@ -140,6 +146,7 @@ public sealed partial class MainPage : Page
         bool video = page.Video;
         var kind = video ? (VideoModel.SelectedIndex == 1 ? Enhancement.General : Enhancement.Fast)
                          : (Model.SelectedIndex == 1 ? Enhancement.Fast : Enhancement.General);
+        if (video) { videoGpu=false; Refresh(); }
         HardwareWarning.Visibility = Visibility.Collapsed;
         HardwareStatus.Text = HardwareDetail.Text = "Checking graphics hardware…";
         try
@@ -150,6 +157,7 @@ public sealed partial class MainPage : Page
             if (request != hardwareRequest || probeLifetime.IsCancellationRequested) return;
             if (gpu != null)
             {
+                if (video) { videoGpu=true; Refresh(); }
                 HardwareStatus.Text = "Hardware acceleration available · " + gpu.Name;
                 HardwareDetail.Text = "AI upscaling is accelerated by your graphics hardware.";
             }
@@ -212,7 +220,7 @@ public sealed partial class MainPage : Page
 
     private void Refresh()
     {
-        if (closing && !scheduler.Busy && images.Import == null && videos.Import == null)
+        if (closing && !scheduler.Busy && activeBatch==null && images.Import == null && videos.Import == null)
         {
             host.Close();
             return;
@@ -220,7 +228,8 @@ public sealed partial class MainPage : Page
         var items = page.Items;
         int waiting = items.Count(j => j.State == JobState.Waiting);
         int complete = items.Count(j => j.Ready);
-        bool running = scheduler.Busy && !page.Video;
+        bool running = scheduler.Busy && page == activeBatch;
+        int cancelled = items.Count(j => j.State == JobState.Cancelled);
         int processing = items.Count(j => j.State == JobState.Processing);
         int failed = items.Count(j => j.State == JobState.Failed);
         int unsupported = items.Count(j => j.State == JobState.Unsupported);
@@ -229,6 +238,7 @@ public sealed partial class MainPage : Page
         if (processing > 0) counts.Add($"{processing} processing");
         if (waiting > 0) counts.Add($"{waiting} queued");
         if (failed > 0) counts.Add($"{failed} failed");
+        if (cancelled > 0) counts.Add($"{cancelled} cancelled");
         if (unsupported > 0) counts.Add(page.Video ? $"{unsupported} unavailable" : $"{unsupported} exceed buffer capacity · reduce scale");
         Summary.Text = string.Join("  ·  ", counts);
         Empty.Visibility = Visible(items.Count == 0);
@@ -236,11 +246,11 @@ public sealed partial class MainPage : Page
         Add.IsEnabled = Folder.IsEnabled = Recursive.IsEnabled = page.Import == null;
         StopImport.Visibility = Visible(page.Import != null);
         Clear.IsEnabled = page.Import == null && items.Any(j => j.State != JobState.Processing);
-        Start.Content = page.Video ? "Upscale videos" : scheduler.PauseRequested && !running ? "Resume images" : "▷  Upscale images";
-        Start.IsEnabled = !page.Video && !running && waiting > 0 && page.Import == null;
+        Start.Content = page.Video ? "▷  Upscale videos" : "▷  Upscale images";
+        Start.IsEnabled = (!page.Video || videoGpu) && !scheduler.Busy && activeBatch==null && waiting > 0 && page.Import == null;
         Pause.Visibility = Visible(running);
         Pause.Content = scheduler.PauseRequested ? "Keep processing" : "Pause after current";
-        Overall.Visibility = Visible(!page.Video && scheduler.Busy);
+        Overall.Visibility = Visible(running);
         OverallBar.Maximum = Math.Max(1, scheduler.Total);
         OverallBar.Value = scheduler.Settled;
         BatchCount.Text = $"{scheduler.Settled} of {scheduler.Total} jobs finished" +
@@ -273,7 +283,9 @@ public sealed partial class MainPage : Page
 
     private async void Settings(object sender, RoutedEventArgs e)
     {
-        if (await host.SettingsAsync()) Refresh();
+        await dialogs.WaitAsync();
+        try { if (!closing && await host.SettingsAsync()) Refresh(); }
+        finally { dialogs.Release(); }
     }
 
     private async void Browse(object sender, RoutedEventArgs e)
@@ -302,7 +314,8 @@ public sealed partial class MainPage : Page
         {
             var picker = new FileOpenPicker();
             WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(host));
-            foreach (string ext in target.Extensions) picker.FileTypeFilter.Add(ext);
+            if (target.Video) picker.FileTypeFilter.Add("*");
+            else foreach (string ext in target.Extensions) picker.FileTypeFilter.Add(ext);
             var files = await picker.PickMultipleFilesAsync();
             if (files.Count > 0) await Import(target, files.Select(f => f.Path).ToArray());
         }
@@ -328,81 +341,16 @@ public sealed partial class MainPage : Page
         var target = page;
         var hold = e.GetDeferral();
         string[] paths;
-        try { paths = (await e.DataView.GetStorageItemsAsync()).Select(i => i.Path).ToArray(); }
+        try { paths = await DropPaths(e.DataView); }
         catch (Exception) { target.Message = "Choose local files or folders."; Refresh(); return; }
         finally { hold.Complete(); }
         await Import(target, paths);
     }
 
-    private void StopAdding(object sender, RoutedEventArgs e) => page.Import?.Cancel();
+    private static async Task<string[]> DropPaths(DataPackageView data) =>
+        (await data.GetStorageItemsAsync()).Select(i => i.Path).ToArray();
 
-    private async Task Import(Workspace target, string[] roots)
-    {
-        if (target.Import != null || closing) return;
-        using var stop = new CancellationTokenSource();
-        target.Import = stop;
-        bool nested = Recursive.IsChecked == true;
-        target.Message = "Reading files…";
-        Refresh();
-        var channel = Channel.CreateBounded<MediaJob>(16);
-        int skipped = 0, added = 0;
-        var seen = new HashSet<string>(target.Paths, StringComparer.OrdinalIgnoreCase);
-        var token = stop.Token;
-        var producer = Task.Run(async () =>
-        {
-            try
-            {
-                foreach (var root in roots)
-                {
-                    try
-                    {
-                        foreach (var path in MediaImport.Scan([root], nested, token))
-                        {
-                            try
-                            {
-                                var file = new FileInfo(path);
-                                if (!target.Extensions.Contains(file.Extension, StringComparer.OrdinalIgnoreCase) ||
-                                    !seen.Add(file.FullName)) { skipped++; continue; }
-                                MediaJob job;
-                                if (target.Video)
-                                {
-                                    var clip = await StorageFile.GetFileFromPathAsync(file.FullName).AsTask(token);
-                                    var info = await clip.Properties.GetVideoPropertiesAsync().AsTask(token);
-                                    if (info.Width == 0 || info.Height == 0) { skipped++; continue; }
-                                    job = new(file, info.Width, info.Height, info.Duration.ToString(@"hh\:mm\:ss"));
-                                }
-                                else
-                                {
-                                    var info = await ImageProcessor.InspectAsync(file.FullName, token);
-                                    job = new(file, info.Width, info.Height, null);
-                                }
-                                await channel.Writer.WriteAsync(job, token);
-                            }
-                            catch (Exception) when (!token.IsCancellationRequested) { skipped++; }
-                        }
-                    }
-                    catch (Exception) when (!token.IsCancellationRequested) { skipped++; }
-                }
-            }
-            finally { channel.Writer.TryComplete(); }
-        });
-        try
-        {
-            await foreach (var job in channel.Reader.ReadAllAsync())
-            {
-                if (stop.IsCancellationRequested || !target.Paths.Add(job.Source)) continue;
-                job.Scale = target.Scale;
-                target.Items.Add(job);
-                if (page == target) Files.Items.Add(job);
-                if (++added % 24 == 0) { Refresh(); await Task.Yield(); }
-            }
-            await producer;
-            target.Message = skipped == 0 ? "" : $"{added} added · {skipped} duplicate, unsupported or unreadable entries skipped. Check file format and access.";
-        }
-        catch (OperationCanceledException) { target.Message = $"Import stopped · {added} added."; }
-        catch (Exception) { target.Message = "Some files could not be read."; }
-        finally { target.Import = null; Refresh(); }
-    }
+    private void StopAdding(object sender, RoutedEventArgs e) => page.Import?.Cancel();
 
     private void ThumbnailLoaded(object sender, RoutedEventArgs e) => LoadThumb((Image)sender);
     private void ThumbnailChanged(FrameworkElement sender, DataContextChangedEventArgs args)
@@ -468,7 +416,7 @@ public sealed partial class MainPage : Page
     {
         var job = Item(sender);
         job.Update(JobState.Waiting, "Queued for retry");
-        job.Scale = images.Scale;
+        job.Scale = page.Scale;
         Refresh();
     }
 
@@ -478,17 +426,29 @@ public sealed partial class MainPage : Page
         Refresh();
     }
 
-    private async void Process(object sender, RoutedEventArgs e)
+    private async void Process(object sender, RoutedEventArgs e) => await RunBatch();
+
+    private async Task RunBatch()
     {
-        if (page.Video || closing || scheduler.Busy) return;
-        var batch = images.Items.Where(j => j.State == JobState.Waiting).ToArray();
-        images.Message = "";
+        if (closing || activeBatch!=null || scheduler.Busy || (page.Video && !videoGpu)) return;
+        activeBatch = page;
+        var batch = page.Items.Where(j => j.State == JobState.Waiting).ToArray();
+        page.Message = "";
         try { await scheduler.RunAsync(batch, j => j.State == JobState.Waiting, Execute, Refresh); }
-        finally { await ImageProcessor.EndBatchAsync(); }
+        finally
+        {
+            try { await ImageProcessor.EndBatchAsync(); }
+            finally { activeBatch=null; Refresh(); }
+        }
     }
 
     private async Task Execute(MediaJob job, CancellationToken token)
     {
+        if (job.Clip != null)
+        {
+            await ExecuteVideo(job,token);
+            return;
+        }
         var settings = new JobSettings(images.Scale, Model.SelectedIndex == 1 ? Enhancement.Fast : Enhancement.General,
             Format.SelectedIndex == 0 ? OutputFormat.Png : OutputFormat.Jpeg,
             images.Folder ?? host.Destination, images.Folder == null && host.Preferences.Folder == "");
@@ -548,6 +508,64 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private async Task ExecuteVideo(MediaJob job, CancellationToken token)
+    {
+        var settings = new JobSettings(videos.Scale, VideoModel.SelectedIndex==0 ? Enhancement.Fast : Enhancement.General,
+            default, videos.Folder ?? host.Destination, videos.Folder==null && host.Preferences.Folder=="",
+            VideoQuality.SelectedIndex);
+        job.Snapshot=settings;
+        job.Scale=settings.Scale;
+        job.TilePercent=0;
+        job.Update(JobState.Processing,"Checking video and graphics hardware…");
+        Refresh();
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        var progress=new Progress<VideoProgress>(p =>
+        {
+            if(job.State!=JobState.Processing || token.IsCancellationRequested || !ReferenceEquals(job.Snapshot,settings)) return;
+            job.TilePercent=p.Percent;
+            job.Update(JobState.Processing,$"{clock.Elapsed.TotalSeconds:F1}s · {p.Stage}");
+        });
+        try
+        {
+            job.Result=await Task.Run(() =>
+            {
+                job.VerifySource();
+                string folder=OutputFolder.Validate(settings.Folder,settings.DefaultFolder);
+                return VideoProcessor.ExportAsync(job.Source,folder,new(settings.Scale,settings.Model,settings.Quality),token,progress);
+            },token);
+            job.Elapsed=$"{clock.Elapsed.TotalSeconds:F1}s";
+            job.TilePercent=100;
+            job.Update(JobState.Completed,$"{job.Elapsed} · {job.Result.Engine}");
+        }
+        catch(OperationCanceledException)
+        {
+            job.Update(JobState.Cancelled,"Cancelled · no video published");
+        }
+        catch(Exception error)
+        {
+            if(error is GraphicsFailure or NoVideoGpuException)
+            {
+                probes.Remove(settings.Model);
+                videoGpu=false;
+                if(page.Video) UpdateHardware();
+            }
+            if(error is VideoTimingException)
+            {
+                job.RejectVideo(error.Message);
+                return;
+            }
+            job.Update(JobState.Failed,error switch
+            {
+                GraphicsFailure or NotSupportedException => error.Message,
+                OutOfMemoryException => "Not enough available memory. Reduce the scale and retry.",
+                InvalidDataException => "Video or audio validation failed. Check the source timing and format.",
+                IOException or UnauthorizedAccessException => "Check access to the source and destination, and available disk space.",
+                System.Runtime.InteropServices.COMException => "Windows could not decode or encode this video. Check the codec and try a smaller scale.",
+                _ => "AI video export failed. Check the video, graphics drivers and output settings."
+            });
+        }
+    }
+
     private async void OpenOutput(object sender, RoutedEventArgs e)
     {
         string path = Item(sender).Saved;
@@ -556,7 +574,7 @@ public sealed partial class MainPage : Page
             if (await Windows.System.Launcher.LaunchFolderAsync(await StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(path)!))) return;
         }
         catch (Exception) { }
-        images.Message = "Unable to open " + path;
+        page.Message = "Unable to open " + path;
         Refresh();
     }
 

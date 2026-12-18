@@ -1,8 +1,8 @@
 # Upscaler Pro – AI Image & Video Upscaler
 
-**Two workspaces.** Image upscaler opens first. Add one or more PNG or JPEG files, drop files or folders, or use Add folder. Enable Include subfolders before importing nested files. Video upscaler has an independent inspection list. Video processing and comparison remain unavailable.
+**Two workspaces.** Image Upscale opens first. Add one or more PNG or JPEG files, drop files or folders, or use Add folder. Enable Include subfolders before importing nested files. Video Upscale has its own queue. Both queues share one processing slot. Importing the same absolute path again is blocked. Copies, names in different folders and different extensions stay distinct. A single summary explains partial imports.
 
-Upscale images starts a sequential batch of queued items. Changes affect jobs that have yet to start. Pause after current leaves remaining jobs queued. Retry requeues a failed file. X cancels an active job or removes an inactive entry. Clear all keeps the active job. Neither deletes media. Compare opens the saved result and source in a resizable Slider or Side-by-side window. Drag to pan, use the wheel to zoom and press Escape to exit fullscreen.
+Upscale images starts a sequential batch of queued items. Changes affect jobs that have yet to start. Pause after current leaves remaining jobs queued. Retry requeues a failed file. X cancels an active job or removes an inactive entry. Clear all keeps the active job. Neither deletes media. Image Compare opens the saved result and source in a resizable Slider or Side-by-side window. Drag to pan, use the wheel to zoom and press Escape to exit fullscreen.
 Settings above Enhancement saves System, Light or Dark appearance and a shared output folder. Clear the path to use the Windows Downloads folder under Upscaled. Save commits changes, including Reset to defaults. Cancel discards previews. Each workspace can override Save to until restart or Use default folder.
 
 Images use General AI (QuickSRNetLarge) by default or Fast (QuickSRNetSmall). Both models ship with the app and run offline. The app verifies the assets automatically and uses DirectML with CPU inference fallback. Every export runs native 4× AI inference, then reduces the result for 2× or 3× output. AI-generated details may differ from the original.
@@ -24,3 +24,15 @@ Open the existing .slnx in Visual Studio with WinUI, .NET 10 and Windows SDK sup
 Use Release for the second configuration. Launch the packaged project from Visual Studio for manual checks. Building alone does not validate launch, publishing or Store certification.
 
 Start with [session rules](AGENTS.md) and [shared standards](WINDOWS_APP_STANDARDS.md). See [progress and gates](ROADMAP.md), [product and architecture](ARCHITECTURE.md), [measurements](PERFORMANCE.md) and [licensing](MODEL_LICENSES.md).
+
+## Video Upscale · Phase F
+
+Choose Add videos, Add folder or drop local files. A video can be listed even if its codec cannot be exported. Check the reason beneath its name. The picker accepts all extensions for inspection. Windows must be able to open the actual media streams.
+
+- Verified input is progressive 8-bit SDR H.264 MP4 with constant timing, square pixels, no rotation and either no audio or one 48 kHz stereo AAC track. The encoder re-encodes supported audio. No audio is added to silent video.
+- AVI (uncompressed RGB), WMV (VC-1) and WebM (VP8) were imported for inspection only. MOV, M4V and MKV are probed, with no general compatibility guarantee. HDR, unusual bit depths, variable timing, interlace, rotation and extra tracks are outside the validated path.
+- QuickSRNetSmall is the default. Choose QuickSRNetLarge for the alternative model. Both work offline. Video requires a successful DirectML model run. Image CPU fallback is unchanged. Processing times can substantially exceed playback time.
+- Select 2×, 3× or 4×, video quality and Save to. Output is H.264 MP4 with even dimensions up to 3840 × 2160 or portrait equivalent, subject to device, encoder, memory and disk checks. Hardware encoding is requested when available. The encoder is independent of GPU AI acceleration.
+- Start Upscale videos. The app checks the source, processes frames, finalizes and reopens the full output before publishing. The bar shows frame work. Estimates exclude finalization and verification. Use X to cancel a running file or remove a row. Retry requeues a failed or cancelled video. Video Compare remains disabled until a later milestone.
+
+See PERFORMANCE.md for the measured results and ROADMAP.md for the remaining manual checks.

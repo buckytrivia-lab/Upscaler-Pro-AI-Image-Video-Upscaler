@@ -13,7 +13,7 @@ public enum OutputFormat { Png, Jpeg }
 
 public static class ImageProcessor
 {
-    private static readonly SemaphoreSlim Gate = new(1, 1);
+    internal static readonly SemaphoreSlim Gate = new(1, 1);
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Enhancement, GraphicsDevice> Devices = new();
 

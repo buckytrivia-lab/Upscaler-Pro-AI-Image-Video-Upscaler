@@ -129,3 +129,9 @@ Do not modify previous repositories without explicit authorization.
 ## Reusable tiled processing checks
 
 Verify boundaries against an independent single-window reference and a shifted grid. Test odd dimensions, alpha and partial edges. Separate cold setup, inference and publication timings. Label process working set and device-wide memory separately. Distinguish completed tiles from completed files. Test cancellation and provider recovery after actual work has begun and document fault injection separately from hardware failures.
+
+## Native media import and export lessons
+
+- Use normalized full paths with Windows case-insensitive comparison per queue. Reserve a path only after inspection succeeds. Never report a metadata or decoder failure as a duplicate. Consolidate batch errors by reason and avoid popups on all-success imports.
+- A picker extension and Shell properties are not stream validation. Distinguish container recognition, readable metadata, decodable streams and safe export. Inspect native metadata before conversion. Reject unverified transformations, preserve audio and timing, and reopen completed media before publication.
+- Test real containers separately from renamed extension probes. When changing a named XAML control's type, regenerate stale XAML bindings if the incremental compiler retains an old cast. Keep packaged test drivers opt-in and out of normal builds.
