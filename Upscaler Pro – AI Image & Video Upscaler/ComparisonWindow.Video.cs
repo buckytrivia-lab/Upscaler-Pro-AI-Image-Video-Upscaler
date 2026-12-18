@@ -70,7 +70,7 @@ public sealed partial class ComparisonWindow
 
     private void PlaybackFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
     {
-        string reason = $"{args.Error} {args.ErrorMessage} {args.ExtendedErrorCode}";
+        string reason = $"{args.Error} HRESULT 0x{args.ExtendedErrorCode?.HResult:X8}";
         DispatcherQueue.TryEnqueue(() => StopWithError(reason));
     }
 
@@ -135,7 +135,7 @@ public sealed partial class ComparisonWindow
             }
             PlayButton.Content = resume ? "Pause" : "Play";
         }
-        catch (Exception ex) { StopWithError(ex.ToString()); }
+        catch (Exception ex) { StopWithError($"{ex.GetType().Name} HRESULT 0x{ex.HResult:X8}"); }
     }
 
     private void SeekChanged(object sender, RangeBaseValueChangedEventArgs args)
@@ -147,7 +147,7 @@ public sealed partial class ComparisonWindow
             pending = args.NewValue;
             lastSeek = Environment.TickCount64;
         }
-        catch (Exception ex) { StopWithError(ex.ToString()); }
+        catch (Exception ex) { StopWithError($"{ex.GetType().Name} HRESULT 0x{ex.HResult:X8}"); }
     }
 
     private void AudioChanged(object sender, RoutedEventArgs e) => SetSound();
@@ -160,7 +160,7 @@ public sealed partial class ComparisonWindow
             primary.IsMuted = Mute.IsChecked == true;
             primary.Volume = Volume.Value / 100;
         }
-        catch (Exception ex) { StopWithError(ex.ToString()); }
+        catch (Exception ex) { StopWithError($"{ex.GetType().Name} HRESULT 0x{ex.HResult:X8}"); }
     }
 
     private void MonitorPlayback(object? sender, object args)
@@ -241,6 +241,6 @@ public sealed partial class ComparisonWindow
             static string Stamp(double t) => TimeSpan.FromSeconds(t).ToString(@"hh\:mm\:ss\.ff");
             TimeLabel.Text = Stamp(seconds) + " / " + Stamp(Seek.Maximum);
         }
-        catch (Exception ex) { StopWithError(ex.ToString()); }
+        catch (Exception ex) { StopWithError($"{ex.GetType().Name} HRESULT 0x{ex.HResult:X8}"); }
     }
 }

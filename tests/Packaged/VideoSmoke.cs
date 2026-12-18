@@ -1,4 +1,4 @@
-// Explicit opt-in Debug build only. Exercises live WinUI controls and production services.
+// Explicit opt-in test build only. Exercises live WinUI controls and production services.
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
@@ -29,9 +29,13 @@ public sealed partial class MainPage
 
     partial void AttachSmoke() => Loaded+=Smoke;
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool PostMessageW(nint window,uint message,nuint wParam,nint lParam);
+
     private async void Smoke(object sender,RoutedEventArgs args)
     {
         Loaded-=Smoke;
+        bool nativeClose=false;
         try
         {
             var dir=new DirectoryInfo(AppContext.BaseDirectory);
@@ -113,6 +117,7 @@ public sealed partial class MainPage
             await WaitFor(()=>videoGpu && Start.IsEnabled);
             Check(videos.Items.All(j=>!j.CanCompare),"Waiting comparison disabled");
             var run=RunBatch();
+            PauseClick(Pause,null!);
             await Switch(false);
             string image=Path.Combine(tests,"Images","obj","Tiles","photo-128.png");
             await Import(images,[image]);
@@ -120,6 +125,10 @@ public sealed partial class MainPage
             Check(dialogTitle=="Image already added" && images.Items.Count==1,"Image duplicate");
             Check(!Start.IsEnabled && scheduler.Busy,"Shared scheduler");
             await run;
+            Check(videos.Items[0].Ready && videos.Items[1].State==JobState.Waiting,"Pause after current");
+            await Switch(true);
+            await RunBatch();
+            await Switch(false);
             foreach(var job in videos.Items) Log(job.Label+" "+job.Saved);
             Check(videos.Items.All(j=>j.Ready && j.CanCompare && File.Exists(j.Saved)) &&
                 videos.Items[0].Saved!=videos.Items[1].Saved,"Video batch, compare enabled, collision-safe names");
@@ -187,6 +196,15 @@ public sealed partial class MainPage
                 comparisons.Add(testJob,last);
                 last.Activate();
                 await last.LoadAsync(testJob);
+                await Switch(true);
+                ClearList(Clear,null!);
+                await Import(videos,[source]);
+                var active=RunBatch();
+                await WaitFor(()=>scheduler.Busy && videos.Items.Single().TilePercent>0);
+                host.Closed+=(_,_)=>Log($"Closed busy={scheduler.Busy} comparisons={comparisons.Count} state={videos.Items.Single().State}");
+                nativeClose=PostMessageW(WinRT.Interop.WindowNative.GetWindowHandle(host),0x10,0,0);
+                Check(nativeClose,"Close requested during active export with comparison");
+                await active;
                 Log("DONE");
                 return;
             }
@@ -251,7 +269,7 @@ public sealed partial class MainPage
         {
             if(smokeLog.Length>0) Log(ex.ToString());
         }
-        finally {host.Close();}
+        finally {if(!nativeClose) host.Close();}
     }
 }
 

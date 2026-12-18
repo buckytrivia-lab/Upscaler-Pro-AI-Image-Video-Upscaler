@@ -155,3 +155,9 @@ The 80 ms UI monitor updates transport state, without copying frames. Coalesce s
 Retain QuickSRNetLarge for images and QuickSRNetSmall for video. No candidate passed visual quality, temporal stability, tile boundaries, throughput and licensing together. Real-ESRGAN x4plus is the strongest subject for future still-image research on structures, with substantial risks for faces, text and video. General x4v3 warrants consideration only if the upstream weight terms are clarified. No alternative is recommended for production video. No integration authorized.
 
 The experiment project links the existing native decoder sources in one direction. The production app references no experiment code. The harness uses isolated DirectML sessions and pinned raw tensor conversion for the two SRVGG probes. It reads existing source media, never the application queue. See PERFORMANCE.md for the measured limits and MODEL_LICENSES.md for release-specific rights.
+
+## Phase I reliability boundaries
+
+Image inspection reads through PNG IEND with chunk CRC checks or checks JPEG scan termination, then requests oriented sRGB pixel decode under a memory preflight. This costs a decode per candidate and avoids admitting some incomplete files accepted by metadata readers. It cannot detect every damaged JPEG. Recheck the container during export. Both comparison types check source revision and saved output availability. Record video playback failure type and HRESULT without raw media error text.
+
+Video queries destination capacity before processing and periodically during encoding. Check cancellation before native finalization and on each attempted no-overwrite publication after validation. Native calls may need to return before cancellation can finish. A directory occupying a candidate output name is also a collision. GPU eligibility still requires a successful model probe. No vendor or fixed memory minimum was added.

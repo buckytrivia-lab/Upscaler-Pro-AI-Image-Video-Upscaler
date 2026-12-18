@@ -147,6 +147,10 @@ public sealed partial class MainPage
                                 seen.Add(file.FullName);
                                 await channel.Writer.WriteAsync(job, token);
                             }
+                            catch (Exception e) when (!target.Video && e is InvalidDataException or EndOfStreamException)
+                            {
+                                unreadable.Add($"{Path.GetFileName(path)} · Incomplete or damaged image. Check that the download finished.");
+                            }
                             catch (NotSupportedException e) { unsupported.Add($"{Path.GetFileName(path)} · {e.Message}"); }
                             catch (Exception e) when (!token.IsCancellationRequested)
                             {

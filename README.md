@@ -43,3 +43,9 @@ See PERFORMANCE.md for the measured results and ROADMAP.md for the remaining man
 Side-by-side opens paused with the original on the left. Press Play to start both videos, or seek on the shared timeline. Select Slider to move the divider during playback. Drag the picture to pan and use the wheel or +/− to zoom. Fit shows the whole frame. 100% maps enhanced pixels to display pixels and Detail uses 200%. Escape exits fullscreen.
 
 Only the original supplies audio. Silent clips disable audio controls. Windows must be able to play and seek both files together. Comparison does not run the AI model again. The timeline stops at the shorter duration to allow for audio padding. If playback fails, verify both files still open, close other playback windows and check Windows codec and graphics driver support.
+
+## Import and recovery
+
+PNG and JPEG imports check the container and decode the pixels before queue admission. An incomplete download may need to finish or be downloaded again. If a file moves after export, restore the unchanged original and result to their original paths for comparison. Keep both files until comparison is finished.
+
+Video requires a successful DirectML model run. If unavailable, check the graphics driver and restart. Images retain CPU inference. A compatible extension alone cannot establish video support. Variable frame timing outside tolerance, rotated tracks and unverified codecs remain unsupported. Export speed depends on the adapter, model and both resolutions. If free space cannot be verified, select a writable destination with sufficient space.

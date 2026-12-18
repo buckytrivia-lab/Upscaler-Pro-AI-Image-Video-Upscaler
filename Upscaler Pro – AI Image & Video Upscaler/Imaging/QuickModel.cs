@@ -22,7 +22,12 @@ internal static class QuickModel
     // Keep both files read-locked until the native session has finished.
     private static FileStream Verified(string path, long size, string hash)
     {
-        var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        FileStream stream;
+        try { stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new NotSupportedException("The built-in AI files are missing or inaccessible. Repair or reinstall Upscaler Pro.", error);
+        }
         try
         {
             if (stream.Length != size || Convert.ToHexString(SHA256.HashData(stream)) != hash)

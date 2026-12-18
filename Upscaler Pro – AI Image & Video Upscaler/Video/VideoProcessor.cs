@@ -110,6 +110,12 @@ internal static class VideoProcessor
         return timeline;
     }
 
+    internal static void RequireSpace(ulong available, long required)
+    {
+        if (required < 0 || available < (ulong)required)
+            throw new NotSupportedException("Not enough disk space. Free space or choose another destination.");
+    }
+
     internal static ImageResult Export(string source, string folder, VideoOptions options, AiOptions model,
         CancellationToken token, IProgress<VideoProgress>? progress = null,
         IProgress<TileProgress>? tiles = null, System.Collections.Generic.IEnumerable<GraphicsDevice>? adapters = null)
@@ -128,8 +134,9 @@ internal static class VideoProcessor
         int bitrate = Math.Clamp(checked(w * h * bits), 1000000, 50000000);
         void Space(long needed)
         {
-            if (!GetDiskFreeSpaceEx(folder, out ulong free, out _, out _) || free < (ulong)needed)
-                throw new IOException("Not enough available disk space.");
+            if (!GetDiskFreeSpaceEx(folder, out ulong free, out _, out _))
+                throw new IOException("Cannot check destination space.");
+            RequireSpace(free, needed);
         }
         Space(checked((long)(info.Duration / 1e7 * (bitrate + 160000) / 8 * 1.5) + 16777216));
         var gpu = GraphicsProbe.Find(model, token, adapters) ?? throw new NoVideoGpuException();
@@ -193,10 +200,12 @@ internal static class VideoProcessor
                 timeline.Validate(info, original);
                 token.ThrowIfCancellationRequested();
                 progress?.Report(new(100, "Finalizing MP4…"));
+                token.ThrowIfCancellationRequested();
                 sink.Finish();
             }
             token.ThrowIfCancellationRequested();
             progress?.Report(new(100, "Validating video and audio…"));
+            token.ThrowIfCancellationRequested();
             var saved = Media.Inspect(temp);
             if (saved.Problem != null || saved.Width != w || saved.Height != h || saved.Audio != info.Audio ||
                 saved.Hz != info.Hz || saved.Channels != info.OutputChannels || (info.Audio && saved.AudioCodec != "AAC") ||
@@ -209,7 +218,7 @@ internal static class VideoProcessor
                 token.ThrowIfCancellationRequested();
                 string destination = Path.Combine(folder, stem + (i == 0 ? "" : $" ({i})") + ".mp4");
                 try { File.Move(temp, destination, false); }
-                catch (IOException) when (File.Exists(destination)) { continue; }
+                catch (IOException) when (File.Exists(destination) || Directory.Exists(destination)) { continue; }
                 published = true;
                 return new(destination, (uint)w, (uint)h,
                     $"{QuickModel.Get(options.Model).Name} · DirectML · {original.Count / elapsed.Elapsed.TotalSeconds:F2} FPS");

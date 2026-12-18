@@ -25,6 +25,11 @@ catch (Exception error)
 
 static async Task RunAsync(string[] args)
 {
+    if(args.FirstOrDefault()=="--endurance")
+    {
+        Endurance.Run(args[1],args[2],args[3]);
+        return;
+    }
     if(args.FirstOrDefault()=="--decoders")
     {
         Media.DecoderInventory();

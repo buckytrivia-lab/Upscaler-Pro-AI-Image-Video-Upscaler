@@ -59,7 +59,7 @@ public sealed partial class MediaJob : INotifyPropertyChanged
         {
             try
             {
-                if (Clip != null) VerifySource();
+                VerifySource();
                 return File.Exists(path) && File.GetLastWriteTimeUtc(path).Ticks == OutputRevision;
             }
             catch (NotSupportedException) { return false; }

@@ -113,6 +113,17 @@ try
     var broken=Path.Combine(dir,"bad.png");
     File.WriteAllText(broken,"invalid");
     await Expect<EndOfStreamException>(()=>ImageProcessor.InspectAsync(broken,default));
+    File.WriteAllBytes(broken,original[..^12]);
+    await Expect<EndOfStreamException>(()=>ImageProcessor.InspectAsync(broken,default));
+    var damaged=original.ToArray();
+    damaged[^13]^=1;
+    File.WriteAllBytes(broken,damaged);
+    await Expect<InvalidDataException>(()=>ImageProcessor.InspectAsync(broken,default));
+    File.WriteAllBytes(broken,File.ReadAllBytes(jpeg)[..^2]);
+    await Expect<InvalidDataException>(()=>ImageProcessor.InspectAsync(broken,default));
+    await Expect<FileNotFoundException>(()=>ImageProcessor.InspectAsync(Path.Combine(dir,"moved.png"),default));
+    using(var locked=File.Open(source,FileMode.Open,FileAccess.ReadWrite,FileShare.None))
+        await Expect<IOException>(()=>ImageProcessor.InspectAsync(source,default));
     var highDepth=original.ToArray();
     highDepth[24]=16;
     File.WriteAllBytes(broken,highDepth);
@@ -137,6 +148,7 @@ try
         var version = Directory.CreateDirectory(Path.Combine(assets,spec.Folder)).FullName;
         foreach (var name in new[]{spec.Stem+".onnx",spec.Stem+".data"})
             File.Copy(Path.Combine(Path.GetDirectoryName(model.ModelPath)!,name),Path.Combine(version,name));
+        await Expect<NotSupportedException>(()=>Task.Run(()=>QuickModel.Resolve(Path.Combine(dir,"missingAssets"),Path.Combine(dir,"fresh"),default,kind)));
         var cache = Path.Combine(dir,"cache");
         var managed = QuickModel.Resolve(assets,cache,default,kind);
         var imageFolder = Directory.CreateDirectory(Path.Combine(dir, "Image override")).FullName;
@@ -153,6 +165,11 @@ try
             "AI output respects destination and preserves existing file");
         Check(defaults.Load() == chosen && !Directory.EnumerateFileSystemEntries(videoFolder).Any(),
             "Export leaves global settings and video destination intact");
+        var deep=Directory.CreateDirectory(Path.Combine(dir,new string('a',120),new string('b',120))).FullName;
+        var unicode=Path.Combine(deep,"मुंबई 東京 🏔.png");
+        File.Copy(source,unicode);
+        var saved=await ImageProcessor.ResizeAsync(unicode,deep,2,OutputFormat.Png,default,ai:managed);
+        Check(saved.Path.Length>260 && File.Exists(saved.Path) && File.ReadAllBytes(unicode).SequenceEqual(original),"Unicode and long paths");
         var installed = File.GetLastWriteTimeUtc(managed.ModelPath);
         QuickModel.Resolve(assets,cache,default,kind);
         Check(installed == File.GetLastWriteTimeUtc(managed.ModelPath),"model cache reused");

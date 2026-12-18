@@ -164,3 +164,11 @@ Started clean at 1b6d716, verified against GitHub. Implemented per-model DirectM
 - Release experiment and normal x64 Debug and Release application builds passed with zero warnings and errors. Verified existing Release registration and fresh activation with responding window. No redeployment or production UI changes. Runtime testing concerned the isolated graphs and decoder. No repeat of unaffected production export tests.
 - Review local experiments/Runtime/obj/H/Compare.png, Compare-motion.png and Compare-extra.png. User visual assessment, longer flicker and memory testing, independent parity for converted weights, and redistribution clearance remain outside the evidence collected. Do not ship research weights.
 - Commit and push pending. Suggested commit “Evaluate isolated DirectML restoration models and document quality tradeoffs”. Stop here until user approval.
+
+## Phase I — production reliability checkpoint
+
+Base 4953aaa verified against GitHub. Implemented stronger PNG/JPEG admission, missing model guidance, clearer unsupported stream labels, source revision checks, privacy-safe playback diagnostics, disk checks, cancellation before finalization and validation, and directory-safe video naming. Retained both defaults, GPU-only video, image CPU fallback and the existing scheduler.
+
+Debug and Release x64 passed with zero errors and warnings. Release packaged automation passed mixed imports, duplicate and missing files, actual exports, comparison playback, pause and active shutdown. Final standard Release launch passed after moving a redundant cancellation check to the validation boundary. 70 image checks and 11 video safety checks passed, including retry to a valid directory and injected GPU failure. See PERFORMANCE.md for endurance and playback measurements. Four packaged model file hashes matched MODEL_LICENSES.md and both license texts were present.
+
+Pending manual coverage includes extended handle monitoring, audiovisual inspection on long continuous footage, physical device loss and non-NVIDIA hardware, real disk exhaustion, denied folder permissions, MOV compatibility and full image comparison gesture checks. No support expansion. Commit and push pending user action. Suggested commit — Harden media validation, cancellation and packaged playback reliability.

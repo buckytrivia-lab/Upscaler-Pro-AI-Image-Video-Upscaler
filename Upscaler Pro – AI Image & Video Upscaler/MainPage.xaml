@@ -126,7 +126,7 @@
                                     <Flyout>
                                         <StackPanel MaxWidth="310" Spacing="8">
                                             <TextBlock x:Name="HardwareDetail" TextWrapping="Wrap"/>
-                                            <TextBlock TextWrapping="Wrap" Text="Processing times depend on graphics hardware, source resolution, upscale factor and selected AI model. Higher-performance GPUs can significantly reduce processing times."/>
+                                            <TextBlock TextWrapping="Wrap" Text="Processing times depend on graphics hardware, source and output resolution, upscale factor and selected AI model. Higher-performance GPUs can significantly reduce processing times."/>
                                         </StackPanel>
                                     </Flyout>
                                 </Button.Flyout>

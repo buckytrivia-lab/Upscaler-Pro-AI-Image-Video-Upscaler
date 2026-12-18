@@ -141,3 +141,7 @@ Verify boundaries against an independent single-window reference and a shifted g
 - Validate actual streams off the UI thread before reserving a queue path. Keep source rejection separate from output settings that can be corrected. Never count rejected items. Report detected metadata, unknown fields and corrective actions in one scrollable summary. Avoid exposing unnecessary paths.
 - Share one compatibility description between guidance and errors. Acknowledge successful imports through the queue without a modal dialog.
 - Assign the themed native accent style explicitly to the relevant ContentDialog action, including a sole Close action. Check the rendered button, hover, press, keyboard focus, disabled state and contrast themes in the packaged application. App-level accent brushes alone do not prove the effective dialog style.
+
+## Media reliability checks
+
+Validate the encoded test fixture itself before relying on a negative test. Native encoders may normalize intended variable timestamps. Check cancellation after final validation at each collision-safe publication attempt. Test shutdown through the native window close request while processing, since direct programmatic close may bypass the cancellable closing event. Keep diagnostic logs free of personal paths and native error strings containing media names.

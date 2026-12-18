@@ -319,3 +319,18 @@ For each graph sampled 12 successive 128² center patches from the Phase E flowe
 **Inspection.** The astronaut reference favored Large (27.51 dB, block SSIM 0.8938) over General (22.86, 0.7940) and Plus (23.60, 0.7900). On JPEG quality 15, Plus scored higher SSIM than Large (0.6343 vs 0.5828) despite destroying facial structure. Both restoration models sharpened brickwork and roof edges but changed characters and invented texture. Plus added detail to rocket hardware and grass, with unnatural eyes and distorted mouths on blurry input. General made the blurred beach silhouette very hard-edged. Anime flattened photographic textures. XLSR resembled Small without a clear quality advantage. Local comparison sheets include full-resolution crops only. No facial recovery or general image-quality claim.
 
 **Repeatability.** Build experiments/Runtime in Release. Run Runtime.exe restore LABEL MODEL tests/Images/obj tests/Video/obj/G experiments/Runtime/obj/H, using Small, Large, XLSR, General, Anime or Plus and the corresponding pinned graph or PTH. Append a numeric context margin for full-frame processing. Append extra followed by the local beach clip and building.jpg for the facade and three downsampled box-blurred frames. Use Reference with the Small path for the extra Lanczos column. Run Runtime.exe sheets experiments/Runtime/obj/H to combine the columns. Input fixtures, weights, logs, final assembled frames and PNG sheets stay local.
+
+## Phase I — reliability, GTX 1650 / Ryzen 5 4600H
+
+Production VideoProcessor in the Release test harness, DirectML, 2× from 640×360 to 1280×720. Six repeats of five seconds of real motion sampled at 10 fps with generated flash/tone markers, 300 frames total. Export wall clock includes preflight and validation, excludes fixture construction, model file resolution and independent readback. Each model started with a separate session. Working sets are process samples at 25/50/75/100% of frames, not peaks or VRAM.
+
+| Model | Seconds | Processing fps | Output bytes | Working set MiB |
+|---|---:|---:|---:|---|
+| QuickSRNetSmall | 24.81 | 12.09 | 14,494,251 | 402/403/402/400 |
+| QuickSRNetLarge | 65.87 | 4.55 | 14,496,324 | 428/422/422/422 |
+
+Both exports had monotonic progress, 300 decoded frames, zero maximum PTS deviation from the fixture clock and correct flash cadence. All six detected tone onsets were +0.10 ms from target in source and both outputs. No measurable accumulated offset in this test. This does not establish subjective lip sync, texture stability or uninterrupted long-form performance.
+
+Packaged Release with opt-in VideoSmoke exercised Light and Dark, image export and comparison load, video exports, pause after current, shared scheduler, missing/restored files, 720p through 4K playback, slider, seeks, volume/mute, detail, pan, fit and fullscreen through live controls. Peak sampled session-clock separation across runs was 0.024 ms, not measured screen presentation skew. Six motion window closes left 393/414/413/414/412/415 MiB private memory and 1931/1983/1979/2001/2026/2048 handles. Exclusive file reopens passed. Handle growth merits a longer soak before concluding there is no leak. Native close with a comparison and active export left zero tracked comparisons, scheduler idle, state Cancelled, no partial output and the process exited.
+
+Local compatibility spot checks found AVI H.264/raw AAC without validated profile, WMV2/WMA2, MKV H.264 with uncertain scan and VP9/Opus outside verified support. No representative MOV available. No new format approved. Generated rotated and variable-timing MP4s rejected. The fixture encoder normalized timestamps, so the test splits the fixture's MP4 timing table into unequal intervals before import.

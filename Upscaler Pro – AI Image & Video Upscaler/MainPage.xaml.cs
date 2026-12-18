@@ -181,7 +181,7 @@ public sealed partial class MainPage : Page
             {
                 probes.Remove(kind);
                 HardwareStatus.Text = video ? "Compatible GPU required" : "CPU processing available";
-                HardwareDetail.Text = video ? "Video AI upscaling requires compatible graphics hardware. No supported GPU is currently available on this device."
+                HardwareDetail.Text = video ? "Video AI upscaling requires compatible graphics hardware. No supported GPU is currently available on this device. Check your graphics drivers and restart the app."
                     : "Image AI upscaling can run on the CPU.";
                 HardwareWarning.Text = HardwareDetail.Text;
                 HardwareWarning.Visibility = Visible(video);

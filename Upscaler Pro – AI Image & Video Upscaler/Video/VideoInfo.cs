@@ -185,7 +185,8 @@ internal sealed unsafe partial class Media
                     channels = Number(type, new("37e48bf5-645e-4c5b-89de-ada9e29b696a"), 0);
                     hz = Number(type, new("5faeeae7-0290-4c31-9e8a-c534f68d9dba"), 0);
                     audio = sub == Sub("00001610") ? "AAC" : sub == Sub("00000055") ? "MP3" :
-                        sub == Sub("00000001") ? "PCM" : sub == Sub("000000ff") ? "Raw AAC" : sub == Sub("00000161") ? "WMA2" : $"Subtype {sub:D}";
+                        sub == Sub("00000001") ? "PCM" : sub == Sub("000000ff") ? "Raw AAC" : sub == Sub("00000161") ? "WMA2" :
+                        sub == Sub("0000704f") ? "Opus" : "Unidentified";
                     if (!AudioFormats.Contains(audio)) problem ??= $"Unsupported audio codec ({audio}).";
                     else if (channels is not (1 or 2) && !(channels == 6 && audio == "AAC")) problem ??= "Use mono, stereo or six-channel AAC.";
                     else if (hz is not (44100 or 48000)) problem ??= $"Unsupported audio rate ({hz} Hz).";
@@ -207,6 +208,8 @@ internal sealed unsafe partial class Media
                     problem = "Non-square video pixels are unsupported.";
                 profile = Profile(type, out bool frameOnly);
                 interlace = Number(type, new("e2724bb8-e676-4806-b4b2-a8d6efb44ccd"), 0);
+                if (codec == "VP90") codec = "VP9";
+                if (codec == "VP80") codec = "VP8";
                 if (codec == "RGB24") frameOnly = interlace == 2;
                 else if (sub != Sub("34363248")) problem = $"Video codec {codec} is not validated for AI export.";
                 else if (profile is not (66 or 77 or 100)) problem = "Unsupported or unknown H.264 profile or bit depth. Use 8-bit SDR.";
