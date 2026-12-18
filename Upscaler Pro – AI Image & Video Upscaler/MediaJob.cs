@@ -26,7 +26,7 @@ public sealed partial class MediaJob : INotifyPropertyChanged
         if (Clip != null) Clip=Clip with { Problem=reason };
         Update(JobState.Unsupported, reason);
     }
-    internal string CompareHint => Clip != null ? "Video comparison unavailable" : "Compare after AI export";
+    internal string CompareHint => "Compare original and exported result";
     internal JobState State { get; private set; }
     internal JobSettings? Snapshot { get; set; }
     internal ImageResult? Result { get; set; }
@@ -53,11 +53,16 @@ public sealed partial class MediaJob : INotifyPropertyChanged
     public bool CanCompare { get; private set; }
     internal async System.Threading.Tasks.Task CheckOutputAsync()
     {
-        if (!Ready || Clip != null) return;
+        if (!Ready) return;
         string path = Saved;
         bool available = await System.Threading.Tasks.Task.Run(() =>
         {
-            try { return File.Exists(path) && File.GetLastWriteTimeUtc(path).Ticks == OutputRevision; }
+            try
+            {
+                if (Clip != null) VerifySource();
+                return File.Exists(path) && File.GetLastWriteTimeUtc(path).Ticks == OutputRevision;
+            }
+            catch (NotSupportedException) { return false; }
             catch (IOException) { return false; }
             catch (UnauthorizedAccessException) { return false; }
         });

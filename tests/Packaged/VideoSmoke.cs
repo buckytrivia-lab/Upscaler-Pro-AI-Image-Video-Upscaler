@@ -56,6 +56,25 @@ public sealed partial class MainPage
                 Nav.SelectedItem=Nav.MenuItems[video?1:0];
                 await WaitFor(()=>page.Video==video && (!video || videoGpu));
             }
+            var shutdown=Path.Combine(tests,"Video","obj","G");
+            if(File.Exists(Path.Combine(shutdown,"shutdown-only.flag")))
+            {
+                var source=new FileInfo(Path.Combine(shutdown,"motion.mp4"));
+                var clip=Video.Media.Inspect(source.FullName);
+                var job=new MediaJob(source,(uint)clip.Width,(uint)clip.Height,clip)
+                {
+                    Result=new(Path.Combine(shutdown,"motion-Fast.mp4"),1708,960,"QuickSRNetSmall")
+                };
+                job.OutputRevision=File.GetLastWriteTimeUtc(job.Saved).Ticks;
+                job.Update(JobState.Completed,"Completed");
+                var button=new Button {DataContext=job};
+                Compare(button,null!);
+                await WaitFor(()=>comparisons.ContainsKey(job));
+                comparisons[job].Closed+=(_,_)=>Log("PASS closed with host");
+                await Task.Delay(1500);
+                Log("Closing host");
+                return;
+            }
             var shell=(FrameworkElement)host.Content;
             shell.RequestedTheme=ElementTheme.Light;
             videos.Folder=output;
@@ -92,6 +111,7 @@ public sealed partial class MainPage
             Check(!Start.IsEnabled,"No GPU disables start");
             UpdateHardware();
             await WaitFor(()=>videoGpu && Start.IsEnabled);
+            Check(videos.Items.All(j=>!j.CanCompare),"Waiting comparison disabled");
             var run=RunBatch();
             await Switch(false);
             string image=Path.Combine(tests,"Images","obj","Tiles","photo-128.png");
@@ -101,15 +121,75 @@ public sealed partial class MainPage
             Check(!Start.IsEnabled && scheduler.Busy,"Shared scheduler");
             await run;
             foreach(var job in videos.Items) Log(job.Label+" "+job.Saved);
-            Check(videos.Items.All(j=>j.Ready && !j.CanCompare && File.Exists(j.Saved)) &&
-                videos.Items[0].Saved!=videos.Items[1].Saved,"Video batch, compare disabled, collision-safe names");
-            await RunBatch();
+            Check(videos.Items.All(j=>j.Ready && j.CanCompare && File.Exists(j.Saved)) &&
+                videos.Items[0].Saved!=videos.Items[1].Saved,"Video batch, compare enabled, collision-safe names");
+            var first=videos.Items[0];
+            string moved=first.Saved+".hidden";
+            File.Move(first.Saved,moved);
+            try {await first.CheckOutputAsync();Check(!first.CanCompare,"Missing export disabled");}
+            finally {File.Move(moved,first.Saved);}
+            await first.CheckOutputAsync();
+            Check(first.CanCompare,"Restored export");
+            var imageRun=RunBatch();
+            await ComparisonWindow.Exercise(first,Log,false,ElementTheme.Light);
+            await imageRun;
             var imageJob=images.Items.Single();
             Check(imageJob.Ready && imageJob.CanCompare && File.Exists(imageJob.Saved),"Image AI export and comparison eligibility");
             var comparison=new ComparisonWindow(imageJob,ElementTheme.Dark);
             comparison.Activate();
             try {await comparison.LoadAsync(imageJob); Log("PASS image comparison load");}
             finally { comparison.Close(); }
+            var obj=Path.Combine(tests,"Video","obj");
+            var g=Path.Combine(obj,"G");
+            if(File.Exists(Path.Combine(g,"run-comparison.flag")))
+            {
+                bool motionDone=false;
+                foreach(var name in new[]{"640","960","1920","motion","motion","motion","motion","motion","motion"})
+                {
+                    var file=new FileInfo(Path.Combine(g,name+".mp4"));
+                    var saved=Path.Combine(g,name+"-Fast.mp4");
+                    var clip=Video.Media.Inspect(file.FullName);
+                    var result=Video.Media.Inspect(saved);
+                    var j=new MediaJob(file,(uint)clip.Width,(uint)clip.Height,clip)
+                    {
+                        Result=new(saved,(uint)result.Width,(uint)result.Height,"QuickSRNetSmall"),
+                        OutputRevision=File.GetLastWriteTimeUtc(saved).Ticks
+                    };
+                    j.Update(JobState.Completed,"Completed");
+                    await j.CheckOutputAsync();
+                    Check(j.CanCompare,"Matched "+name);
+                    await ComparisonWindow.Exercise(j,Log,name=="motion" && !motionDone,ElementTheme.Dark);
+                    if(name=="motion") motionDone=true;
+                    await Task.Delay(600);
+                    using(var f=File.Open(j.Source,FileMode.Open,FileAccess.Read,FileShare.None)){}
+                    using(var f=File.Open(j.Saved,FileMode.Open,FileAccess.Read,FileShare.None)){}
+                    Log("PASS media handles released");
+                    using var process=System.Diagnostics.Process.GetCurrentProcess();
+                    Log($"Private MB {process.PrivateMemorySize64/1048576} handles {process.HandleCount}");
+                }
+                var source=Path.Combine(g,"motion.mp4");
+                var metadata=Video.Media.Inspect(source);
+                string copy=Path.Combine(output,"test-source.mp4");
+                File.Copy(source,copy);
+                var testJob=new MediaJob(new FileInfo(copy),(uint)metadata.Width,(uint)metadata.Height,metadata)
+                {
+                    Result=new(Path.Combine(g,"motion-Fast.mp4"),1708,960,"QuickSRNetSmall")
+                };
+                testJob.OutputRevision=File.GetLastWriteTimeUtc(testJob.Saved).Ticks;
+                testJob.Update(JobState.Completed,"Completed");
+                File.Move(copy,copy+".away");
+                try {await testJob.CheckOutputAsync(); Check(!testJob.CanCompare,"Missing original");}
+                finally {File.Move(copy+".away",copy);}
+                await testJob.CheckOutputAsync();
+                Check(testJob.CanCompare,"Original restored");
+                await ComparisonWindow.CloseTest(testJob,Log);
+                var last=new ComparisonWindow(testJob,ElementTheme.Dark);
+                comparisons.Add(testJob,last);
+                last.Activate();
+                await last.LoadAsync(testJob);
+                Log("DONE");
+                return;
+            }
             await Switch(true);
             ClearList(Clear,null!);
             await Import(videos,[sample]);
@@ -172,5 +252,83 @@ public sealed partial class MainPage
             if(smokeLog.Length>0) Log(ex.ToString());
         }
         finally {host.Close();}
+    }
+}
+
+public sealed partial class ComparisonWindow
+{
+    internal static async Task CloseTest(MediaJob job,Action<string> log)
+    {
+        for(int i=0;i<2;i++)
+        {
+            var w=new ComparisonWindow(job,ElementTheme.Dark);
+            w.Activate();
+            try
+            {
+                await w.LoadAsync(job);
+                for(int k=0;k<100 && !w.PlayButton.IsEnabled;k++) await Task.Delay(100);
+                if(!w.PlayButton.IsEnabled) throw new Exception("Not ready");
+                w.TogglePlayback(w,null!);
+                await Task.Delay(350);
+                if(i==1) w.Seek.Value=12;
+            }
+            finally {w.Close();}
+            if(!w.disposed) throw new Exception("Players not released");
+        }
+        log("PASS close playing and pending seek");
+    }
+
+    internal static async Task Exercise(MediaJob job,Action<string> log,bool sustained,ElementTheme theme)
+    {
+        var w=new ComparisonWindow(job,theme);
+        w.Activate();
+        var sw=System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            await w.LoadAsync(job);
+            for(int i=0;i<170 && !w.PlayButton.IsEnabled && !w.disposed;i++) await Task.Delay(100);
+            if(!w.PlayButton.IsEnabled || !w.SideBySide) throw new Exception("Open failed "+w.PlaybackStatus.Text);
+            log($"Opened {job.Name} {theme} {sw.ElapsedMilliseconds}ms duration={w.Seek.Maximum} audioMuted={w.primary!.IsMuted}/{w.secondary!.IsMuted}");
+            w.TogglePlayback(w,null!);
+            double peak=0;
+            for(int i=0;i<(sustained?120:3);i++)
+            {
+                await Task.Delay(100);
+                if(i==1) w.Mode.SelectedIndex=0;
+                w.Split.Value=10+i%80;
+                var a=w.primary.PlaybackSession.Position;
+                var b=w.secondary.PlaybackSession.Position;
+                peak=Math.Max(peak,Math.Abs((a-b).TotalMilliseconds));
+                if(i%20==2) log($"clock {w.timeline!.Position.TotalSeconds:F3} sessions {a.TotalSeconds:F3}/{b.TotalSeconds:F3} state {w.timeline.State}");
+            }
+            log($"Peak {peak:F3}ms");
+            if(peak>80 || w.timeline!.Position.TotalSeconds<.05 || !w.secondary!.IsMuted ||
+                w.Mute.IsEnabled!=job.Clip!.Audio) throw new Exception("Transport validation failed");
+            if(w.resume) w.TogglePlayback(w,null!);
+            w.Actual(w,null!);
+            w.Detail.IsChecked=true;
+            w.Inspect(w,null!);
+            w.dx=24;w.dy=12;w.Draw();
+            w.Fit(w,null!);
+            if(sustained){w.Full(w,null!);await Task.Delay(300);w.Full(w,null!);}
+            w.Mute.IsChecked=true;w.Volume.Value=30;
+            if(!w.primary.IsMuted || !w.secondary.IsMuted) throw new Exception("Mute failed");
+            foreach(var fraction in new[]{.5,.9,.1})
+            {
+                w.Seek.Value=w.Seek.Maximum*fraction;
+                await Task.Delay(650);
+                if(Math.Abs(w.primary.PlaybackSession.Position.TotalSeconds-w.Seek.Maximum*fraction)>.08 ||
+                    Math.Abs(w.secondary.PlaybackSession.Position.TotalSeconds-w.Seek.Maximum*fraction)>.08)
+                    throw new Exception("Seek drift");
+                log($"paused target {w.Seek.Maximum*fraction:F3} positions {w.primary.PlaybackSession.Position.TotalSeconds:F3}/{w.secondary.PlaybackSession.Position.TotalSeconds:F3}");
+            }
+            w.Seek.Value=Math.Max(0,w.Seek.Maximum-.35);
+            await Task.Delay(400);
+            w.TogglePlayback(w,null!);
+            await Task.Delay(850);
+            if(!w.ended) throw new Exception("Did not reach end");
+            log($"end={w.ended} clock={w.timeline!.Position.TotalSeconds:F3}");
+        }
+        finally {w.Close();}
     }
 }

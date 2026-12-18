@@ -69,7 +69,7 @@ public sealed partial class MainPage : Page
     private bool checking;
     private async void CheckVisibleOutputs()
     {
-        if (checking || page != images) return;
+        if (checking || closing) return;
         checking = true;
         try
         {
@@ -90,16 +90,30 @@ public sealed partial class MainPage : Page
         };
         Model.SelectionChanged += (_, _) => UpdateHardware();
         VideoModel.SelectionChanged += (_, _) => UpdateHardware();
-        host.Closed += (_, _) => probeLifetime.Cancel();
+        host.Closed += (_, _) =>
+        {
+            // Window.Close() may bypass AppWindow.Closing on programmatic shutdown.
+            CloseComparisons();
+            probeLifetime.Cancel();
+        };
         Nav.SelectedItem = Nav.MenuItems[0];
         if (page == null) Select(images);
     }
 
+    private void CloseComparisons()
+    {
+        closing = true;
+        outputCheck.Stop();
+        var windows = comparisons.Values.ToArray();
+        comparisons.Clear();
+        foreach (var window in windows) window.Close();
+    }
+
     private void Closing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
     {
-        foreach (var window in comparisons.Values.ToArray()) window.Close();
+        CloseComparisons();
         if (!scheduler.Busy && activeBatch==null && images.Import == null && videos.Import == null) return;
-        args.Cancel = closing = true;
+        args.Cancel = true;
         scheduler.PauseRequested = true;
         scheduler.CancelCurrent();
         images.Import?.Cancel();
@@ -537,7 +551,9 @@ public sealed partial class MainPage : Page
             },token);
             job.Elapsed=$"{clock.Elapsed.TotalSeconds:F1}s";
             job.TilePercent=100;
+            job.OutputRevision = File.GetLastWriteTimeUtc(job.Saved).Ticks;
             job.Update(JobState.Completed,$"{job.Elapsed} · {job.Result.Engine}");
+            await job.CheckOutputAsync();
         }
         catch(OperationCanceledException)
         {
@@ -584,7 +600,12 @@ public sealed partial class MainPage : Page
     {
         var job = Item(sender);
         await job.CheckOutputAsync();
-        if (!job.Ready || !job.CanCompare) return;
+        if (closing || !job.Ready) return;
+        if (!job.CanCompare)
+        {
+            await ShowNotice("Comparison unavailable", "Restore the original and exported files to their previous locations.");
+            return;
+        }
         if (comparisons.TryGetValue(job, out var existing)) { existing.Activate(); return; }
         try
         {
@@ -599,7 +620,7 @@ public sealed partial class MainPage : Page
         catch (Exception)
         {
             if (comparisons.Remove(job, out var window)) window.Close();
-            images.Message = "Comparison unavailable. Check that the original and output are unchanged and readable.";
+            page.Message = "Comparison unavailable. Check that the original and output are unchanged and readable.";
             Refresh();
         }
     }

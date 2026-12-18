@@ -34,6 +34,12 @@ Choose Add videos, Add folder or drop local files. Choose MP4 / AVI · Details f
 - A container name alone does not guarantee support. The tested H.264 AVI, WMV and VP8 WebM files failed validation. MOV, M4V and MKV are inspected without a general support claim. HDR, interlace, unsupported bit depths, variable timing and extra tracks are excluded.
 - QuickSRNetSmall is the default. Choose QuickSRNetLarge for the alternative model. Both work offline. Video requires a successful DirectML model run. Image CPU fallback is unchanged. Processing times can substantially exceed playback time.
 - Select 2×, 3× or 4×, video quality and Save to. Output is H.264 MP4 with even dimensions up to 3840 × 2160 or portrait equivalent, subject to device, encoder, memory and disk checks. Hardware encoding is requested when available. The encoder is independent of GPU AI acceleration.
-- Start Upscale videos. The app checks the source, processes frames, finalizes and reopens the full output before publishing. The bar shows frame work. Estimates exclude finalization and verification. Use X to cancel a running file or remove a row. Retry requeues a failed or cancelled video. Video Compare remains disabled until a later milestone.
+- Start Upscale videos. The app checks the source, processes frames, finalizes and reopens the full output before publishing. The bar shows frame work. Estimates exclude finalization and verification. Use X to cancel a running file or remove a row. Retry requeues a failed or cancelled video. After export, choose the binoculars to compare the source and saved MP4. Restore missing or changed files to their original paths before comparing.
 
 See PERFORMANCE.md for the measured results and ROADMAP.md for the remaining manual checks.
+
+### Compare exported videos
+
+Side-by-side opens paused with the original on the left. Press Play to start both videos, or seek on the shared timeline. Select Slider to move the divider during playback. Drag the picture to pan and use the wheel or +/− to zoom. Fit shows the whole frame. 100% maps enhanced pixels to display pixels and Detail uses 200%. Escape exits fullscreen.
+
+Only the original supplies audio. Silent clips disable audio controls. Windows must be able to play and seek both files together. Comparison does not run the AI model again. The timeline stops at the shorter duration to allow for audio padding. If playback fails, verify both files still open, close other playback windows and check Windows codec and graphics driver support.

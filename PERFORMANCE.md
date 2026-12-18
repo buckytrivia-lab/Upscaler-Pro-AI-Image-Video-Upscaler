@@ -280,3 +280,19 @@ Test-only --crops compared three consecutive frames per region, decoded original
 The 407.33-second Safari 1080p30 Clip with 44.1 kHz AAC passed full production import validation. Full decoding makes long imports expensive. The packaged Debug Bunny job took 262.1 s at 2.75 processing FPS and produced 24,066,996 bytes. Different build and concurrent workloads preclude direct speed comparisons with the console service. Packaged MP3 AVI passed at 6.07 processing FPS. No Release UI timing claim.
 
 Local MFTEnumEx returned one registered decoder each for H264, HEVC, WMV2, WVC1, MP4V, VP80 and VP90. Registration alone is insufficient. The VP8 WebM fixture also had an unsupported audio subtype. No new support claim for HEVC, MPEG-4 Part 2, VP8, VP9, WMV, VC-1, MOV, M4V or MKV.
+
+## Phase G · Packaged comparison measurements
+
+Debug x64 opt-in WinUI test, GTX 1650 system. The timer sampled both MediaPlaybackSession.Position values consecutively about every 100 ms. This measures Windows session clocks, including read skew. It cannot establish frame presentation accuracy at the display or decoder hardware use. Ready time runs from window activation to observing both sessions seekable with positive durations, polled at 100 ms. No video frame readback or inference during comparison.
+
+| Actual saved output | Time to ready | Peak observed session difference |
+|---|---:|---:|
+| 1280×960 short batch | 608 ms | 0.009 ms |
+| 1280×720 silent moving bar | 427 ms | 0.017 ms |
+| 1920×1080 motion sample | 407 ms | 0.010 ms |
+| 3840×2160 short fixture | 399 ms | 0.014 ms |
+| 1708×960 Big Buck Bunny, sustained run | 516 ms | 0.020 ms |
+
+Big Buck Bunny ran for 120 samples (about 13 seconds), including divider movement. Session timestamps matched to the printed millisecond at 0.182, 2.360, 4.540, 6.731, 8.905 and 11.087 seconds. Paused seeks to 50%, 90% and 10% matched at 15.008, 27.014 and 3.002 seconds when sampled after 650 ms. That delay is a test window, not measured seek latency. Seeking near the end and resuming reached replay state. Only the original player was unmuted initially. Physical audio output and visual synchronization remain manual checks.
+
+After six consecutive motion comparisons, process private memory at 600 ms after close was 398, 394, 400, 403, 397 and 407 MiB. Process handle counts were 1965, 1983, 1993, 2017, 2024 and 2024. After 4K, private memory was 425 MiB. Both files permitted exclusive read access after every measured close. The short run shows memory fluctuation and an initial handle increase. It does not establish long-term leak freedom. Further soak testing is recommended. No 8K playback test because the production encoder limits output to 4K.

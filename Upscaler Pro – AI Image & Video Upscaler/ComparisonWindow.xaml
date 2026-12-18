@@ -30,6 +30,14 @@
             </Border>
         </Grid>
         <StackPanel Grid.Row="3">
+            <Grid x:Name="Transport" Visibility="Collapsed" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+                <Button x:Name="PlayButton" Content="Play" Click="TogglePlayback" IsEnabled="False"/>
+                <Slider x:Name="Seek" Grid.Column="1" IsEnabled="False" StepFrequency="0.01" ValueChanged="SeekChanged" AutomationProperties.Name="Video position in seconds"/>
+                <TextBlock Grid.Column="2" x:Name="TimeLabel" VerticalAlignment="Center"/>
+                <ToggleButton Grid.Column="3" x:Name="Mute" Content="Mute" Click="AudioChanged"/>
+                <Slider Grid.Column="4" x:Name="Volume" Maximum="100" Value="65" Width="90" ValueChanged="VolumeChanged" AutomationProperties.Name="Volume"/>
+            </Grid>
+            <TextBlock x:Name="PlaybackStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             <Slider x:Name="Split" Minimum="0" Maximum="100" Value="50" ValueChanged="Slide" AutomationProperties.Name="Comparison divider"/>
             <TextBlock x:Name="Engine" TextWrapping="Wrap"/>
         </StackPanel>

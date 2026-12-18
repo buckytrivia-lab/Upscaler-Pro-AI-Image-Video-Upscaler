@@ -159,6 +159,21 @@ static async Task RunAsync(string[] args)
         await Fixtures.Mp3Avi(args[1],args[2]);
         return;
     }
+    if(args.FirstOrDefault()=="--silent360")
+    {
+        using var lifetime=new MediaLifetime();
+        using var sink=new Media();
+        sink.Open(Path.GetFullPath(args[1]),640,360,true,true,exclusive:true);
+        byte[] frame=new byte[640*360*4];
+        for(int i=0;i<12;i++)
+        {
+            Array.Clear(frame);
+            for(int y=0;y<360;y++) Array.Fill(frame,(byte)255,(y*640+i*48)*4,32*4);
+            sink.Write(0,frame,i*1000000,1000000);
+        }
+        sink.Finish();
+        return;
+    }
     if(args.FirstOrDefault()=="--audio-fixtures")
     {
         using var lifetime=new MediaLifetime();

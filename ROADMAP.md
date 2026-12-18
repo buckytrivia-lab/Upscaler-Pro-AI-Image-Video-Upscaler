@@ -1,6 +1,6 @@
 # Delivery gates
 
-After M7A, follow phases A through F below. Each phase requires x64 Debug and Release builds, regression tests, actual packaged startup and end-to-end checks of affected features. Record remaining manual checks separately. Stop after each phase for the user's commit and verified push. Phase F authorizes the production video export scope. Stop before synchronized video comparison.
+After M7A, follow phases A through G below. Each phase requires x64 Debug and Release builds, regression tests, actual packaged startup and end-to-end checks of affected features. Record remaining manual checks separately. Stop after each phase for the user's commit and verified push. Phase G authorizes synchronized post-export comparison. Stop before any further phase.
 
 | Milestone | Acceptance criteria |
 |---|---|
@@ -148,3 +148,11 @@ Started clean at 1b6d716, verified against GitHub. Implemented per-model DirectM
 - Reproduction uses the Phase F packaged driver plus tests/Video --audio-fixtures with tests/Video/obj/audio2. Use --mp3-avi with the 48 kHz stereo fixture and a fresh folder. For optional extended coverage place a copy of the MP3 AVI and Bunny sample only in ignored tests/Video/obj/F2-inputs. Keep test media out of source control.
 - Outstanding manual checks include keyboard and screen-reader interaction, visual button states in Light, Dark, System and high contrast, physical picker/drop gestures, subjective audio sync and extended playback quality. Native Light and Dark dialog opening verified separately from visual checks. No full Release UI export run. No general WMV or compressed AVI claim. No additional rate conversions beyond the tested native rates.
 - Suggested commit is “Validate video imports and extend native AVI and AAC conversion”. Await user commit, push and synchronization before Phase G.
+
+## Phase G · Post-export video comparison checkpoint
+
+- Started from clean 9ceddd2 with matching live origin. Implemented shared native timeline, video availability checks, single-source audio, shared image-window viewport and release on close. No engine, queue scheduling, weight or package changes.
+- Normal Debug and Release x64 builds passed without warnings or errors. Packaged opt-in Debug verified waiting and completed availability, removal and restoration checks on test files, duplicate and mixed import regressions, video batch, image export started with comparison opening, image comparison load, silent and audio playback, both modes, seek, pause, end, zoom, pan offsets, Detail, Fit, fullscreen and repeated cleanup. Tested programmatic commands and data, not physical gestures. The first shutdown check left a comparison open after host.Close(). Added a Closed handler and verified child closure and process exit with the focused rerun. Normal Release redeployed and responding. See PERFORMANCE.md.
+- To reproduce, use F2 Debug VideoSmoke fixtures and put source and validated QuickSRNetSmall 2× pairs in ignored tests/Video/obj/G named 640, 960, 1920 and motion with suffix -Fast for each result. The --silent360 fixture command generates the silent source, --production creates its AI result. Add run-comparison.flag to run the comparison matrix or shutdown-only.flag for the focused host-close check. Remove test flags afterward and redeploy normal Release.
+- Pending manual checks include physical controls and playback presentation, audible sync, high contrast, device-specific codec failures and prolonged resource monitoring. Confirm smooth comparison under sustained simultaneous GPU load. Release startup verified separately from Debug playback.
+- User checkpoint pending. Suggested commit “Synchronize post-export video comparison on a shared Windows media timeline”. Stop for commit, push, remote verification and approval.

@@ -44,6 +44,11 @@ public sealed partial class ComparisonWindow : Window
 
     internal async Task LoadAsync(MediaJob job)
     {
+        if (job.Clip != null)
+        {
+            await OpenVideo(job);
+            return;
+        }
         static async Task<BitmapImage> Load(string path)
         {
             using var stream = File.OpenRead(path);
@@ -71,12 +76,14 @@ public sealed partial class ComparisonWindow : Window
         dy = Math.Clamp(dy, -yMax, yMax);
         double x = (pane - w) / 2 + dx;
         double cut = SideBySide ? pane : area * Split.Value / 100;
-        Original.Width = Enhanced.Width = w;
-        Original.Height = Enhanced.Height = imageHeight;
-        Canvas.SetLeft(Original, x);
-        Canvas.SetLeft(Enhanced, x + (SideBySide ? pane : 0));
-        Canvas.SetTop(Original, (h - imageHeight) / 2 + dy);
-        Canvas.SetTop(Enhanced, (h - imageHeight) / 2 + dy);
+        FrameworkElement first = (FrameworkElement?)originalVideo ?? Original;
+        FrameworkElement second = (FrameworkElement?)enhancedVideo ?? Enhanced;
+        first.Width = second.Width = w;
+        first.Height = second.Height = imageHeight;
+        Canvas.SetLeft(first, x);
+        Canvas.SetLeft(second, x + (SideBySide ? pane : 0));
+        Canvas.SetTop(first, (h - imageHeight) / 2 + dy);
+        Canvas.SetTop(second, (h - imageHeight) / 2 + dy);
         Left.Clip = new RectangleGeometry { Rect = new Rect(0, 0, cut, h) };
         Right.Clip = new RectangleGeometry { Rect = new Rect(cut, 0, area - cut, h) };
         Divider.Margin = new Thickness(Math.Max(0, cut - 1), 0, 0, 0);
