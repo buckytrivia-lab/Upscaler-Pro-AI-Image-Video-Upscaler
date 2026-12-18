@@ -176,3 +176,43 @@ Six-frame generated clips at 10 playback fps. Each row used DirectML and reused 
 Read and write measure API call time across both streams, not isolated codec costs. Memory samples are process working sets during the loop, not GPU peaks. All clips had 600 ms video and the same 618.67 ms decoded audio end as their sources. The timed tone alone cannot establish long-term sync. Forced CPU cancellation after the first frame preserved the prior output and removed the partial file. Automatic provider recovery and full CPU video export remain unverified.
 
 Remaining evidence includes per-run GPU memory, active encoder identification, longer real motion, flicker, color and orientation, audio drift, variable timing and unsupported HDR, depth and codec handling. No real-time claim. The harness needs the existing Phase C photo fixtures in addition to bundled model assets. Generated clips, caches and logs are excluded from Git.
+
+## Phase E · resumed from 198b48a · GTX 1650 4 GB, Ryzen 5 4600H
+
+Release x64 harness. One sequential pass per case. Each row below uses six 10 fps frames (0.6 s), a compressed portrait, moving marker and 48 kHz stereo cue. Large and Small mean the bundled QuickSRNet models with DirectML. Native 4× tiled inference, 128 px tiles with 16/8 px halos respectively, then the existing area integration for smaller scales. Five session reuses per job.
+
+| Input → output | Model | Setup ms | First / warm AI ms per frame | Other frame work ms/frame | Read / write ms per clip | Total s | Processing FPS | WS MiB | MP4 bytes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|640×480 → 1280×960|Large|684.6|249.15 / 219.86|69.59|46.3 / 8.9|3.104|1.93|393|206856|
+|640×480 → 1280×960|Small|313.1|57.55 / 55.68|57.94|54.4 / 8.7|1.539|3.90|418|213107|
+|1280×720 → 2560×1440|Large|609.3|689.11 / 652.21|181.81|122.2 / 21.6|6.645|0.90|478|704528|
+|1280×720 → 2560×1440|Small|316.2|158.94 / 169.70|171.77|102.7 / 14.7|3.202|1.87|520|650058|
+|1920×1080 → 3840×2160|Large|519.9|1428.39 / 1381.96|388.42|238.9 / 42.3|12.705|0.47|620|1654618|
+|1920×1080 → 3840×2160|Small|315.8|334.84 / 370.05|367.57|244.0 / 30.9|6.183|0.97|657|1613785|
+|640×480 → 1920×1440|Large|655.5|257.86 / 219.52|117.85|48.2 / 12.7|3.525|1.70|412|442287|
+|640×480 → 1920×1440|Small|305.1|57.57 / 57.59|109.23|51.3 / 12.3|2.028|2.96|446|479424|
+|640×480 → 2560×1920|Large|657.3|255.85 / 218.93|113.68|43.5 / 19.2|3.745|1.60|449|762101|
+|640×480 → 2560×1920|Small|300.0|57.55 / 58.10|103.16|48.3 / 21.8|2.223|2.70|501|799069|
+
+Setup measures session creation and reuse checks summed within one job. Warm AI excludes the first frame. AI includes provider execution, synchronization and any implicit transfers. Separate upload/download timings were unavailable. Other frame work is the measured residual including alpha fill, packing, planning, quantization, area integration and stitching. Read includes RGB conversion and copies. Write includes both streams and finalization. Asynchronous codec activity overlaps these calls. Total includes open, full decode validation and publish but excludes fixture generation, model installation and diagnostic sampling outside the job. WS is the largest sampled process working set during the loop.
+
+### Optimization and endurance
+
+- Warm 12-frame Small 480p 2× A/B with the same session and input. Per-frame output allocation vs reuse measured 58.0 vs 1.8 MiB managed allocations inside the loop, 424.6 vs 407.9 MiB sampled WS, 2.264 vs 2.230 s, 5.30 vs 5.38 FPS. Both files 631332 bytes. Single paired run supports the allocation saving. Speed difference may be noise.
+- 30 s generated 640×480 → 1280×960 Small. All 300 frames passed at 10 playback FPS. 299 session reuses, setup 442 ms, warm AI 79.14 ms/frame, other work 60.93 ms/frame, read/write 1681/279 ms. Finalized in 51.018 s, validated in 56.977 s total (5.27 processing FPS), 14576216 bytes. WS at 50-frame intervals 408, 407, 407, 382, 382, 382 MiB. Process GPU samples 64 MiB dedicated and 47 MiB shared. No monotonic growth in this run. Different jobs can retain allocator pools.
+- All 30 decoded cues within 0.10 ms of their target, decoded audio end 30.016 s in source and result. Six-frame cases ended at 618.67 ms audio in both files vs 600 ms video. Marker and presentation time checks passed. Test tones are not lip-sync verification.
+- First-frame DirectML cancellation in the scene test took 53.45 ms from request through cleanup. No partial file remained and existing destination survived. Injecting an allocation exception after two real GPU tiles retried Large on CPU and completed six 480p frames at 0.55 FPS. No actual device removal or physical memory exhaustion was induced.
+- Estimates only at 30 source FPS. At sustained Small 480p 5.27 FPS, 1 / 5 / 10 minutes of footage would take about 5.7 / 28.5 / 56.9 minutes. Using short cold-job rates for 1080p to 4K gives about 31 / 155 / 309 minutes Small and 64 / 319 / 638 minutes Large. Calculated as source minutes × 30 / measured processing FPS. Cold-job extrapolations include disproportionate setup cost. Content, throttling and codec load can change throughput.
+
+### Real footage, timing and quality
+
+Local-only test inputs in tests/Video/obj, excluded from Git. [MDN CC0 flower](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4) SHA-256 0CD83D944A6CA7822B4A8306CECC60A36E859B041F6702C6A1AD9EAD78924451. [OpenCV building photo](https://raw.githubusercontent.com/opencv/opencv/4.x/samples/data/building.jpg) SHA-256 742A1BAAD62AC82E91E718E77EEDF7E85C2EDDC4BADFB8C87C6CBC86C45A8B07.
+
+- Original flower MP4, 960×540 → 1920×1080 DirectML. Both retained 150 ordered frames at 30000/1001 playback FPS, 149 session reuses. Max PTS difference 50 ticks (5 µs). Decoded video end 5.0049999 → 5.0050050 s. Decoded audio end 5.0559999 s in all three files. The source already had a longer audio track.
+- Large setup 1755.8 ms, first/warm AI 435.02/400.85 ms, other work 112.16 ms/frame, read/write 1396/354 ms, 83.803 s to finalize, 90.735 s validated, 1.65 FPS, 429 MiB sampled WS, 5569043 bytes. Small setup 390.3 ms, first/warm AI 105.54/117.09 ms, other work 108.09 ms/frame, read/write 1370/355 ms, 38.753 s to finalize, 45.713 s validated, 3.28 FPS, 458 MiB sampled WS, 5650433 bytes.
+- Active transform vtables identified msmpeg2vdec.dll (Microsoft decoder), msvproc.dll and nvEncMFTH264x.dll. The encoder's hardware URL identified NVIDIA H.264 Encoder MFT. Three process samples during Large showed ~0.39% video encode, 0% video decode, ~76.6 MiB dedicated and ~49 MiB shared GPU memory. These are samples, not peaks. No evidence of accelerated decode. No measured contention comparison.
+- Separate sampled motion test used every third flower frame, 20 frames at 10 fps with marker and two cues. Large 1.69 FPS and Small 3.46 FPS. Generated building/text cut used panning crops from building.jpg and the Phase C text fixture. All passed timing checks.
+- Native-size decoded crops of face, badge, flower, roof edges and text showed similar results with no obvious regular tile grid. Large retained harder edges. Small looked slightly softer. Both left blockiness on skin and illegible badge detail. Flower texture changed with motion. Sampled mean absolute B/G/R differences against decoded input after box averaging the 2× result were 1.49/1.04/1.37 Large vs 1.34/0.85/1.24 Small on portrait, 1.38/0.70/1.19 vs 1.37/0.68/1.15 on sampled flower and 1.76/0.89/1.40 vs 1.73/0.88/1.40 on building/text, in 8-bit levels. This measures low-frequency color agreement, not restored detail.
+- Mean absolute adjacent-frame blue-channel change on a static 64×64 sample grid in the 30 s portrait rose from 0.083 to 0.162 levels. A motion or compression difference is not necessarily flicker. No temporal model, perceptual playback certification, broad landscape or fast human-motion coverage. The 12-frame allocation A/B and warmup MP4s had matching mdat SHA-256 42CBA98876E8A854A26DB2406825080BAA2BC9AFB5824A138AF90C1DD99DEFE4. Container hashes differed.
+
+Run the Release tests/Video executable from the repository root with the app Assets path and existing tests/Images/obj/Tiles directory as arguments. Use one switch per invocation. --suite runs the 2× grid, --3x and --4x cover 480p, --long exercises 300 frames, --pair compares allocations, --fault injects GPU failure, --native and --real require flower.mp4, --scene needs building.jpg and tests/Images/obj/PhaseC/text.png. For saved crops use --inspect followed by the generated 2× directory and source width 640 or 960. No extra software or distributed footage.

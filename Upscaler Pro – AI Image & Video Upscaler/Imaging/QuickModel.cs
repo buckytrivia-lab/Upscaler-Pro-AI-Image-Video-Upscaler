@@ -194,14 +194,17 @@ internal static class QuickModel
 
     internal static (byte[] Pixels, string Engine, InferenceStats Stats) Run(AiOptions config, byte[] original,
         int width, int height, int scale, CancellationToken token, IProgress<string>? progress,
-        IProgress<TileProgress>? tiles, int? testHalo = null)
+        IProgress<TileProgress>? tiles, int? testHalo = null, byte[]? destination = null)
     {
         token.ThrowIfCancellationRequested();
         int halo = testHalo ?? Halo(config.Kind);
         var columns = Plan(width, halo);
         var rows = Plan(height, halo);
         int total = checked(columns.Length * rows.Length);
-        var result = GC.AllocateUninitializedArray<byte>(checked(width * height * scale * scale * 4));
+        int length = checked(width * height * scale * scale * 4);
+        if (destination != null && (destination.Length != length || ReferenceEquals(destination, original)))
+            throw new ArgumentException("Expected a separate exact-size output buffer.", nameof(destination));
+        var result = destination ?? GC.AllocateUninitializedArray<byte>(length);
         bool gpu = cached?.Config == config ? cached.Gpu : config.PreferDirectML;
         while (true)
         {

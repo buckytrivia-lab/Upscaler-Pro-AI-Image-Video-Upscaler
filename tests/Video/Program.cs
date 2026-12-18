@@ -27,35 +27,83 @@ static async Task RunAsync(string[] args)
 {
     if (args.Length < 2)
         throw new ArgumentException("Expected model assets and fixture directories. Use --suite only for a full run.");
+    bool scene=args.Contains("--scene");
     bool suite = args.Contains("--suite");
     const long step=1_000_000;
-    const int frames=6;
+    bool sustained=args.Contains("--long"), real=args.Contains("--real"), pair=args.Contains("--pair"), fault=args.Contains("--fault");
+    int scale=args.Contains("--3x")?3:args.Contains("--4x")?4:2;
+    int frames=sustained?300:real?20:pair?12:6;
+    byte[] rows=new byte[4];
+    Media.Rows([0,1,2,0,0,3,4,0],rows,-4,2,1,0,2);
+    if(!rows.SequenceEqual(new byte[]{3,4,1,2})) throw new InvalidDataException("Negative stride");
+    Media.Rows([0,1,2,0,0,3,4,0,0,5,6,0],rows,4,3,1,1,2);
+    if(!rows.SequenceEqual(new byte[]{3,4,5,6})) throw new InvalidDataException("Padded crop");
     var root=Directory.CreateDirectory(Path.Combine("tests/Video/obj",Guid.NewGuid().ToString("N"))).FullName;
     Console.WriteLine(root);
     Media.Check(Media.MFStartup());
     try
     {
-        Console.WriteLine($"Hardware H264 registrations {Media.HardwareEncoders()}");
-        foreach(var (w,h) in new[]{(640,480),(1280,720),(1920,1080)})
+        if(args[0]=="--inspect" && args.Length==3 && args[2] is "640" or "960")
         {
-            if(!suite && w!=640) break;
+            await InspectFrames.Run(Path.GetFullPath(args[1]),int.Parse(args[2]),args[2]=="640"?480:540);
+            return;
+        }
+        if(args.Contains("--native"))
+        {
+            var path=Path.GetFullPath("tests/Video/obj/flower.mp4");
+            foreach(var kind in new[]{Enhancement.General,Enhancement.Fast})
+            {
+                var model=QuickModel.Resolve(Path.GetFullPath(args[0]),Path.Combine(root,"cache"),default,kind);
+                Bench.Run(path,Path.Combine(root,kind+".mp4"),960,540,model,
+                    result=>InspectFrames.Timeline(path,result),default,native:true);
+            }
+            return;
+        }
+        Console.WriteLine($"Hardware H264 registrations {Media.HardwareEncoders()}");
+        foreach(var (w,h) in real?new[]{(960,540)}:new[]{(640,480),(1280,720),(1920,1080)})
+        {
+            if(!suite && !real && w!=640) break;
+            if(args.Contains("--only-hd") && w!=1920) continue;
             string source=Path.Combine(root,$"{w}.mp4");
-            using var file=File.OpenRead(Path.Combine(args[1],$"photo-{w}.png"));
-            using var stream=file.AsRandomAccessStream();
-            var decoder=await BitmapDecoder.CreateAsync(stream);
-            if (decoder.PixelWidth!=w || decoder.PixelHeight!=h) throw new InvalidDataException();
-            var pixels=(await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Ignore,
-                new BitmapTransform(),ExifOrientationMode.IgnoreExifOrientation,ColorManagementMode.DoNotColorManage)).DetachPixelData();
+            using var clip=new Media();
+            var pixels=new byte[4*w*h];
+            if(real) clip.Open(Path.GetFullPath("tests/Video/obj/flower.mp4"),w,h,false,true);
+            else
+            {
+                using var file=File.OpenRead(Path.Combine(args[1],$"photo-{w}.png"));
+                using var stream=file.AsRandomAccessStream();
+                var decoder=await BitmapDecoder.CreateAsync(stream);
+                if (decoder.PixelWidth!=w || decoder.PixelHeight!=h) throw new InvalidDataException();
+                pixels=(await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Ignore,
+                    new BitmapTransform(),ExifOrientationMode.IgnoreExifOrientation,ColorManagementMode.DoNotColorManage)).DetachPixelData();
+            }
             using(var sink=new Media())
             {
                 sink.Open(source,w,h,true);
                 for(int i=0;i<frames;i++)
                 {
+                    if(real)
+                        for(int skip=0;skip<3;skip++)
+                            if(clip.Read(pixels,Array.Empty<byte>()).Stream!=0) throw new EndOfStreamException();
+                    if(scene)
+                    {
+                        var path=i<3?"tests/Video/obj/building.jpg":Path.Combine(args[1],"../PhaseC/text.png");
+                        using var input=File.OpenRead(path);
+                        using var image=input.AsRandomAccessStream();
+                        var dec=await BitmapDecoder.CreateAsync(image);
+                        var crop=new BitmapTransform { Bounds=new BitmapBounds
+                        {
+                            X=(uint)(i*7), Y=0, Width=640, Height=Math.Min(480u,dec.PixelHeight)
+                        }};
+                        var strip=(await dec.GetPixelDataAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Ignore,
+                            crop,ExifOrientationMode.IgnoreExifOrientation,ColorManagementMode.DoNotColorManage)).DetachPixelData();
+                        strip.CopyTo(pixels,i<3?0:181*w*4);
+                    }
                     // Black strip, moving white marker and stereo tone on frame two.
                     Array.Clear(pixels,0,w*4*48);
-                    for(int y=8;y<40;y++) Array.Fill(pixels,(byte)255,(y*w+16+i*64)*4,128);
+                    for(int y=8;y<40;y++) Array.Fill(pixels,(byte)255,(y*w+16+(i%6)*64)*4,128);
                     var samples=new short[9600];
-                    if(i==2) for(int j=0;j<4800;j++) samples[2*j]=samples[2*j+1]=(short)(16000*Math.Sin(j*Math.PI/24));
+                    if(i%10==2) for(int j=0;j<4800;j++) samples[2*j]=samples[2*j+1]=(short)(16000*Math.Sin(j*Math.PI/24));
                     sink.Write(0,pixels,i*step,step);
                     sink.Write(1,MemoryMarshal.AsBytes(samples.AsSpan()),i*step,step);
                 }
@@ -63,26 +111,33 @@ static async Task RunAsync(string[] args)
             }
             Inspect(source,w,h,1);
 
-            foreach(var kind in new[]{Enhancement.General,Enhancement.Fast})
+            foreach(var kind in sustained || pair ? new[]{Enhancement.Fast} : new[]{Enhancement.General,Enhancement.Fast})
             {
                 var model=QuickModel.Resolve(Path.GetFullPath(args[0]),Path.Combine(root,"cache"),default,kind);
                 string dst=Path.Combine(root,$"{w}-{kind}.mp4");
-                void Validate(string path)=>Inspect(path,2*w,2*h,2);
-                Bench.Run(source,dst,w,h,model,Validate,default);
-                if(!suite) break;
-                if(w==640 && kind==Enhancement.Fast)
+                void Validate(string path)=>Inspect(path,scale*w,scale*h,scale);
+                if(pair)
+                {
+                    Bench.Run(source,dst+".warm.mp4",w,h,model,Validate,default,scale:scale);
+                    Bench.Run(source,dst+".baseline.mp4",w,h,model,Validate,default,scale:scale,recycle:false);
+                }
+                Bench.Run(source,dst,w,h,model,Validate,default,scale:scale,fault:fault);
+                if(!suite && !scene && !real && scale==2) break;
+                if((scene || suite) && w==640 && kind==Enhancement.Fast)
                 {
                     using var cancel=new CancellationTokenSource();
+                    var latency=new System.Diagnostics.Stopwatch();
+                    void Stop() { latency.Start(); cancel.Cancel(); }
                     try
                     {
-                        Bench.Run(source,dst,w,h,model with { PreferDirectML=false },Validate,cancel.Token,cancel.Cancel);
+                        Bench.Run(source,dst,w,h,model,Validate,cancel.Token,Stop);
                         throw new InvalidOperationException("Expected cancellation");
                     }
                     catch(OperationCanceledException) when(cancel.IsCancellationRequested)
                     {
                         if(!File.Exists(dst) || Directory.GetFiles(root,Path.GetFileName(dst)+".*.mp4").Length!=0)
                             throw new IOException("Unsafe cleanup");
-                        Console.WriteLine("CPU first-frame cancellation and cleanup passed");
+                        Console.WriteLine($"First-frame cancellation and cleanup passed {latency.Elapsed.TotalMilliseconds:F2} ms");
                     }
                 }
             }
@@ -90,12 +145,15 @@ static async Task RunAsync(string[] args)
     }
     finally { QuickModel.Release(); Media.Check(Media.MFShutdown()); }
 
-    static void Inspect(string path,int w,int h,int scale)
+    void Inspect(string path,int w,int h,int scale)
     {
         using var reader=new Media();
         reader.Open(path,w,h,false);
         byte[] video=new byte[w*h*4], audio=new byte[65536];
-        int count=0;
+        int count=0, pulses=0;
+        long drift=0;
+        double delta=0;
+        byte[] previous=new byte[4096];
         long tone=-1, end=0;
         while(true)
         {
@@ -104,19 +162,32 @@ static async Task RunAsync(string[] args)
             if(index==0)
             {
                 if(Math.Abs(t-count*step)>1000 || Math.Abs(d-step)>1000) throw new InvalidDataException($"Frame {count} pts {t} duration {d}");
-                int x=(32+count*64)*scale;
+                int x=(32+(count%6)*64)*scale;
                 if(video[(24*scale*w+x)*4]<190) throw new InvalidDataException($"Marker {count} missing. Top {video[(24*scale*w+x)*4]}, bottom {video[((h-24*scale)*w+x)*4]}");
+                for(int i=0;i<previous.Length;i++)
+                {
+                    int pos=4*((h/4+i/64*(h/2)/64)*w+w/4+i%64*(w/2)/64);
+                    if(count>0) delta+=Math.Abs(video[pos]-previous[i]);
+                    previous[i]=video[pos];
+                }
                 count++;
             }
             else
             {
                 var samples=MemoryMarshal.Cast<byte,short>(audio.AsSpan(0,len));
-                for(int i=0;tone<0 && i<samples.Length;i+=2)
-                    if(Math.Abs((int)samples[i])>8000) tone=t+i*10000000L/96000;
+                for(int i=0;i<samples.Length;i+=2)
+                    if(Math.Abs((int)samples[i])>8000)
+                    {
+                        long at=t+i*10000000L/96000;
+                        if(at<(pulses*10+1)*step) continue;
+                        if(tone<0) tone=at;
+                        drift=Math.Max(drift,Math.Abs(at-(pulses*10+2)*step));
+                        pulses++;
+                    }
                 end=t+d;
             }
         }
-        if(count!=frames || Math.Abs(tone-2*step)>200000 || Math.Abs(end-frames*step)>300000) throw new InvalidDataException();
-        Console.WriteLine($"{w}x{h} {count} frames tone={tone/10000.0:F2}ms audioEnd={end/10000.0:F2}ms bytes={new FileInfo(path).Length}");
+        if(pulses!=(frames+7)/10 || drift>200000 || count!=frames || Math.Abs(tone-2*step)>200000 || Math.Abs(end-frames*step)>300000) throw new InvalidDataException();
+        Console.WriteLine($"{w}x{h} {count} frames delta={delta/4096/(count-1):F3} pulses={pulses} maxMs={drift/10000.0:F2} tone={tone/10000.0:F2}ms audioEnd={end/10000.0:F2}ms bytes={new FileInfo(path).Length}");
     }
 }

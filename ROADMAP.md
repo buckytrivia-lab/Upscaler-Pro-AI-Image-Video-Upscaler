@@ -111,3 +111,11 @@ After M7A, follow phases A through E below. Each phase requires x64 Debug and Re
 - Debug and Release x64 application builds passed with zero warnings and errors. Packaged startup, video workspace checks and manual playback review remain pending. No full post-repair suite pass. Benchmarks paused.
 - Next, when authorized, retain the validated Large 480p result. Check Small 480p and both models at 720p and 1080p against the final harness. Address the timing, memory and quality gaps in PERFORMANCE.md before accepting feasibility. Verify cleanup on failure and collisions. Keep production work and M9 gated.
 - User commit and push pending. Verify remote HEAD before resuming. Suggested commit is “Checkpoint incomplete Phase E video feasibility harness and crash fixes”.
+
+## Phase E · feasibility checkpoint following 198b48a
+
+- Verified the partial checkpoint against GitHub before work. Feasibility measurements and scoped optimization complete. Production integration remains unapproved and disabled. This supersedes the pending benchmark list above.
+- Both models passed the 2× grid up to 1080p → 4K, 480p 3×/4× probes, sampled motion and full 29.97 fps flower source. Small passed a 30 s marker and audio test. Verified active NVIDIA encoder, signed-stride and offset crop tests, output buffer reuse, temporary cleanup, cancellation and injected GPU failure recovery. See PERFORMANCE.md for measured rates and limits.
+- Debug and Release x64 app builds and Release harness passed with zero warnings/errors. Deployed the updated registered Release layout and verified responding Upscaler Pro window. Image regression including tiled inference, alpha, settings, cancellation and provider parity passed. Harness exited without residual Video.exe. No changes to UI, settings or scheduler.
+- Still pending for production approval: broad real-world manual playback and landscape assessment, native format preflight, VFR, HDR, rotated and unusual media, extended sync, GPU decode and transfer profiling, physical device loss, safe publication and full packaged video workflow. Do not proceed automatically.
+- User commit and push pending. Suggested commit is “Measure Phase E native video AI feasibility and reuse frame buffers”. Verify branch synchronization before any subsequent milestone.
