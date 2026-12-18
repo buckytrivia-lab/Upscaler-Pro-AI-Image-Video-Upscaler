@@ -103,3 +103,11 @@ After M7A, follow phases A through E below. Each phase requires x64 Debug and Re
 - x64 Debug and Release built with zero warnings and errors. Packaged Release deployed and launched. Interactive DirectML batch produced 3840 × 2160 and 7680 × 4320 PNGs. Waiting and processing disabled Compare. Moving and restoring a completed output disabled and restored its button without losing completion history. Failed and cancelled states checked by code review only.
 - Both exports opened side by side with correct dimensions and 100% inspection. Checked Fit and Detail on 4K, synchronized pan, fullscreen and draggable Slider on 8K. Controls remained responsive. Approximate app working set in MiB was 368 after export, 596 with 8K open, 598 after closing and 629 after reopening both in sequence. No long-run retention conclusion.
 - Focused interactive verification only. No new automated suite run or benchmark rerun. User review, commit and remote synchronization pending. Suggested commit is “Verify post-export comparison and disable Compare for missing outputs”.
+
+## Phase E · INCOMPLETE · partial checkpoint
+
+- Phase D base 8a1eb97 matched GitHub. Only the isolated tests/Video harness and documentation are in scope for this checkpoint. The app, shared scheduler and image engine are unchanged. Video export stays disabled.
+- The harness generated H.264/AAC fixtures, streamed samples through the existing tiled engine, validated decoded outputs and exercised cancellation and cleanup. Fixed stream identification and padded rows. Added managed exception logging. See PERFORMANCE.md for preliminary timings and the single post-repair 480p pass.
+- Debug and Release x64 application builds passed with zero warnings and errors. Packaged startup, video workspace checks and manual playback review remain pending. No full post-repair suite pass. Benchmarks paused.
+- Next, when authorized, retain the validated Large 480p result. Check Small 480p and both models at 720p and 1080p against the final harness. Address the timing, memory and quality gaps in PERFORMANCE.md before accepting feasibility. Verify cleanup on failure and collisions. Keep production work and M9 gated.
+- User commit and push pending. Verify remote HEAD before resuming. Suggested commit is “Checkpoint incomplete Phase E video feasibility harness and crash fixes”.

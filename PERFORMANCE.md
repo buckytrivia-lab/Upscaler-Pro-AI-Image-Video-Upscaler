@@ -150,3 +150,29 @@ Reproduce with dotnet run --project tests/Images -c Release -- --bench followed 
 Both models agreed within one channel level with an untiled 128² crop across a tile junction. A 197 × 311 random portrait compared against a second grid with 29 px halo had maximum difference 1, summed squared byte error 22 Large and 27 Small. Exact alpha coverage and 2×/3× area reduction passed. The harness astronaut 128² to 512² RGB PSNR was 26.63 dB Large and 26.97 Small on both providers versus 21.85 conventional. This uses the image harness sampling method, distinct from Phase A. No new SSIM measurement.
 
 At native pixel scale, face, hair, suit, rocket structure and UI text crops showed no obvious grid discontinuities. Fine text edges remain uneven and colored edge artifacts remain on the rocket. Skin can look smoothed. No separate real building or wide landscape assessment. Cancellation immediately after tile two took 0.54 ms Large and 0.45 ms Small to unwind, excluding any wait inside an active GPU call. Injecting an allocation failure after two real GPU tiles produced a full CPU retry identical to direct CPU inference. Actual device removal and physical exhaustion were not induced.
+
+## Phase E · isolated harness repair, 2026-12-18
+
+Captured stderr from the failed runs. The generic CLR dialog 0xe0434352 hid separate unhandled exceptions. Original stack locations before edits:
+
+- COMException 0xC00D36B4 (MF_E_INVALIDMEDIATYPE) in Media.Open line 110 → Inspect line 47 → Main line 38. The reader exposed audio first. Selecting by video/audio aliases and mapping actual indices by major type also fixes InvalidDataException "Unexpected RGB stride" in Media.Read line 177.
+- InvalidDataException "Reader flags 20" in Media.Read line 178 → Inspect line 75. The hexadecimal 0x20 is a current type change, not a failed HRESULT. Ignoring it exposed ArgumentException "Destination is too short" in Media.Copy line 137 → Read line 200 → Inspect line 76. For the generated 1920 × 1080 fixture the decoder supplied 1920 × 1088. Check the padded height and byte count and exclude trailing rows. This is fixture-specific, not general crop or stride support.
+
+Harness now defaults to a single 480p case. Managed failures write stderr and tests/Video/obj/failure-*.log and exit 1. Missing-argument test confirmed HRESULT and stack logging. Post-repair check only: six frames at 10 fps, 640 × 480 to 1280 × 960 QuickSRNetLarge DirectML, five session reuses, 227.20 ms inference/frame, 3.062 s including validation, 1.96 processing fps, 206856 bytes. Marker order and timestamps passed. Tone started at 200.10 ms and decoded audio ended at 618.67 ms in both files vs 600 ms video. No long-run sync claim. Full suite paused. No production export enabled.
+
+### Phase E partial checkpoint · preliminary runs before the final error handler
+
+Six-frame generated clips at 10 playback fps. Each row used DirectML and reused the session for five frames. These runs span harness revisions, including a separate 1080p run after the padding fix. They are not a completed regression suite. Total time includes opening, setup, processing, finalization and output inspection, excluding fixture generation and model file resolution.
+
+| Input → output | QuickSRNet | Inference ms/frame | Read ms | Write + finish ms | Total s | Processing fps | Sampled process MiB | Output bytes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 640×480 → 1280×960 | Large | 226.36 | 56.9 | 9.0 | 3.660 | 1.64 | 415.9 | 206856 |
+| 640×480 → 1280×960 | Small | 56.19 | 55.9 | 9.3 | 1.521 | 3.94 | 447.0 | 213107 |
+| 1280×720 → 2560×1440 | Large | 655.70 | 110.3 | 22.5 | 6.595 | 0.91 | 532.2 | 704528 |
+| 1280×720 → 2560×1440 | Small | 167.09 | 103.4 | 16.7 | 3.194 | 1.88 | 573.2 | 650058 |
+| 1920×1080 → 3840×2160 | Large | 1466.38 | 246.7 | 52.0 | 14.515 | 0.41 | 704.6 | 1654619 |
+| 1920×1080 → 3840×2160 | Small | 389.53 | 235.8 | 35.7 | 6.724 | 0.89 | 776.0 | 1613786 |
+
+Read and write measure API call time across both streams, not isolated codec costs. Memory samples are process working sets during the loop, not GPU peaks. All clips had 600 ms video and the same 618.67 ms decoded audio end as their sources. The timed tone alone cannot establish long-term sync. Forced CPU cancellation after the first frame preserved the prior output and removed the partial file. Automatic provider recovery and full CPU video export remain unverified.
+
+Remaining evidence includes per-run GPU memory, active encoder identification, longer real motion, flicker, color and orientation, audio drift, variable timing and unsupported HDR, depth and codec handling. No real-time claim. The harness needs the existing Phase C photo fixtures in addition to bundled model assets. Generated clips, caches and logs are excluded from Git.
