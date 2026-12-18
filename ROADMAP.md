@@ -156,3 +156,11 @@ Started clean at 1b6d716, verified against GitHub. Implemented per-model DirectM
 - To reproduce, use F2 Debug VideoSmoke fixtures and put source and validated QuickSRNetSmall 2× pairs in ignored tests/Video/obj/G named 640, 960, 1920 and motion with suffix -Fast for each result. The --silent360 fixture command generates the silent source, --production creates its AI result. Add run-comparison.flag to run the comparison matrix or shutdown-only.flag for the focused host-close check. Remove test flags afterward and redeploy normal Release.
 - Pending manual checks include physical controls and playback presentation, audible sync, high contrast, device-specific codec failures and prolonged resource monitoring. Confirm smooth comparison under sustained simultaneous GPU load. Release startup verified separately from Debug playback.
 - User checkpoint pending. Suggested commit “Synchronize post-export video comparison on a shared Windows media timeline”. Stop for commit, push, remote verification and approval.
+
+## Phase H · Restoration investigation checkpoint
+
+- Verified clean local and GitHub 6d01fe1 on feature/m5-m8-ai-image-video. Phase H supersedes the prior stop for investigation only. No production integration.
+- Six GPU graphs evaluated. Five completed eight full 4× motion frames each. Plus excluded from that pass on speed and tile consistency. Real-CUGAN stopped at licensing review. Retain the existing defaults. No new model approved.
+- Release experiment and normal x64 Debug and Release application builds passed with zero warnings and errors. Verified existing Release registration and fresh activation with responding window. No redeployment or production UI changes. Runtime testing concerned the isolated graphs and decoder. No repeat of unaffected production export tests.
+- Review local experiments/Runtime/obj/H/Compare.png, Compare-motion.png and Compare-extra.png. User visual assessment, longer flicker and memory testing, independent parity for converted weights, and redistribution clearance remain outside the evidence collected. Do not ship research weights.
+- Commit and push pending. Suggested commit “Evaluate isolated DirectML restoration models and document quality tradeoffs”. Stop here until user approval.

@@ -296,3 +296,26 @@ Debug x64 opt-in WinUI test, GTX 1650 system. The timer sampled both MediaPlayba
 Big Buck Bunny ran for 120 samples (about 13 seconds), including divider movement. Session timestamps matched to the printed millisecond at 0.182, 2.360, 4.540, 6.731, 8.905 and 11.087 seconds. Paused seeks to 50%, 90% and 10% matched at 15.008, 27.014 and 3.002 seconds when sampled after 650 ms. That delay is a test window, not measured seek latency. Seeking near the end and resuming reached replay state. Only the original player was unmuted initially. Physical audio output and visual synchronization remain manual checks.
 
 After six consecutive motion comparisons, process private memory at 600 ms after close was 398, 394, 400, 403, 397 and 407 MiB. Process handle counts were 1965, 1983, 1993, 2017, 2024 and 2024. After 4K, private memory was 425 MiB. Both files permitted exclusive read access after every measured close. The short run shows memory fluctuation and an initial handle increase. It does not establish long-term leak freedom. Further soak testing is recommended. No 8K playback test because the production encoder limits output to 4K.
+
+## Phase H · Local restoration experiments
+
+GTX 1650 4 GB, Ryzen 5 4600H, Windows x64, Release. One process per graph, DirectML adapter 0 with ORT CPU provider fallback disabled. All six completed FP32 NCHW 1×3×128×128 → 1×3×512×512 inference. Setup excludes graph conversion. Warm means seven still-image runs after the first, including tensor readback. Peak working set includes the harness and native libraries. GPU figures are sampled per-process Windows GPU Process Memory dedicated usage maxima during full-frame testing. Sampling can miss peaks and does not establish a minimum VRAM requirement.
+
+| Graph | Setup ms | First ms | Warm ms | Crop run peak MiB | Full run peak MiB | GPU sampled MiB | Full frames/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| QuickSRNetSmall | 311 | 120 | 4.19 | 382 | 470 | missed | 3.427 |
+| QuickSRNetLarge | 486 | 26 | 9.75 | 385 | 469 | 56.1 | 1.589 |
+| XLSR | 503 | 20 | 5.78 | 383 | 472 | 43.7 | 2.921 |
+| General x4v3 | 408 | 34 | 21.65 | 476 | 431 | 56.2 | 0.347 |
+| AnimeVideo v3 | 376 | 24 | 9.94 | 424 | 528 | 49.9 | 1.050 |
+| x4plus | 1486 | 264 | 218.64 | 491 | skipped | — | — |
+
+**Boundaries.** Full-frame timings cover eight consecutive 960×540 flower frames decoded through Media Foundation, RGB packing, overlapping tiles, GPU inference, readback, clipping and 3840×2160 assembly. Excludes session initialization, encoding, disk publication and audio. This is a sequential experimental path with per-tile output allocations. Do not compare directly with Phase F export FPS. Small, Large, XLSR, General and Anime used 8, 16, 8, 34 and 20 input pixels of context on each side. Respectively 360, 480, 360, 1152 and 616 total tiles in 2.334, 5.036, 2.739, 23.027 and 7.621 seconds. First-to-last frame working set in MiB was 382→390, 386→397, 385→393, 418→413 and 395→403. No failures in these short runs. No prolonged stability claim.
+
+**Edges and motion.** Compared the same grass columns in two tiles shifted by 64 pixels. At a 32-pixel margin max 8-bit channel differences were zero for both Quick models, XLSR and Anime, one for General and ten for Plus. Plus averaged 0.982 levels there and 2.407 at eight pixels. Do not assume 32 pixels removes seams. Excluded Plus from full frames because of both boundary error and tile latency.
+
+For each graph sampled 12 successive 128² center patches from the Phase E flower motion fixture and 12 from Big Buck Bunny starting at frame 300. Mean absolute output red change where corresponding input red was unchanged, in 8-bit levels (flower / Bunny): Small 1.327 / 0.170, Large 1.404 / 0.183, XLSR 1.403 / 0.197, General 1.417 / 0.466, Anime 1.860 / 0.547, Plus 2.114 / 1.034. This flags sensitivity to nearby motion and compression, not a motion-compensated flicker score. No candidate demonstrated improved temporal stability.
+
+**Inspection.** The astronaut reference favored Large (27.51 dB, block SSIM 0.8938) over General (22.86, 0.7940) and Plus (23.60, 0.7900). On JPEG quality 15, Plus scored higher SSIM than Large (0.6343 vs 0.5828) despite destroying facial structure. Both restoration models sharpened brickwork and roof edges but changed characters and invented texture. Plus added detail to rocket hardware and grass, with unnatural eyes and distorted mouths on blurry input. General made the blurred beach silhouette very hard-edged. Anime flattened photographic textures. XLSR resembled Small without a clear quality advantage. Local comparison sheets include full-resolution crops only. No facial recovery or general image-quality claim.
+
+**Repeatability.** Build experiments/Runtime in Release. Run Runtime.exe restore LABEL MODEL tests/Images/obj tests/Video/obj/G experiments/Runtime/obj/H, using Small, Large, XLSR, General, Anime or Plus and the corresponding pinned graph or PTH. Append a numeric context margin for full-frame processing. Append extra followed by the local beach clip and building.jpg for the facade and three downsampled box-blurred frames. Use Reference with the Small path for the extra Lanczos column. Run Runtime.exe sheets experiments/Runtime/obj/H to combine the columns. Input fixtures, weights, logs, final assembled frames and PNG sheets stay local.

@@ -21,9 +21,23 @@ static byte[] Info(string name, int n) => Join(Str(1,name), Field(2,Field(1,Int(
     Field(2, new[]{1,1,n,n}.Select(d=>Field(1,Int(1,d))).ToArray()))));
 if(args.Length>0)
 {
-    if(args[0]=="quality") Quality.Compare(args, ConvertGeneral(args[1],128));
-    else if(args[0].EndsWith(".onnx")) Measure(null,args[0],128);
-    else Evaluate(args[0]);
+    try
+    {
+        if(args[0]=="sheets") Quality.Sheets(args[1]);
+        else if(args[0]=="restore")
+        {
+            if(!HardwareAdapters().Contains(0)) throw new InvalidOperationException("No DirectML adapter 0");
+            Quality.Restore(args,args[1] is "Anime" or "General" ? ConvertGeneral(args[2],128) : null);
+        }
+        else if(args[0]=="quality") Quality.Compare(args, ConvertGeneral(args[1],128));
+        else if(args[0].EndsWith(".onnx")) Measure(null,args[0],128);
+        else Evaluate(args[0]);
+    }
+    catch(Exception ex)
+    {
+        Console.Error.WriteLine(ex);
+        Environment.ExitCode=1;
+    }
     return;
 }
 Directory.SetCurrentDirectory(AppContext.BaseDirectory);
@@ -108,10 +122,21 @@ static void Evaluate(string path) => Measure(ConvertGeneral(path,64),null,64);
 static byte[] ConvertGeneral(string path,int n)
 {
     using var file=File.OpenRead(path);
-    if(Convert.ToHexString(SHA256.HashData(file))!="8DC7EDB9AC80CCDC30C3A5DCA6616509367F05FBC184AD95B731F05BECE96292")
+    var hash=Convert.ToHexString(SHA256.HashData(file));
+    bool anime=hash=="B8A8376811077954D82CA3FCF476F1AC3DA3E8A68A4F4D71363008000A18B75D";
+    if(!anime && hash!="8DC7EDB9AC80CCDC30C3A5DCA6616509367F05FBC184AD95B731F05BECE96292")
         throw new InvalidDataException("Unknown checkpoint");
     file.Position=0;
     using var zip=new ZipArchive(file);
+    // This pinned AnimeVideo archive uses nonsequential storage names.
+    // Read identifiers only. Never deserialize or execute pickle instructions.
+    string[]? storage=null;
+    if(anime)
+    {
+        using var metadata=new StreamReader(zip.GetEntry("archive/data.pkl")!.Open(),Encoding.Latin1);
+        storage=System.Text.RegularExpressions.Regex.Matches(metadata.ReadToEnd(),@"\d{14}").Select(m=>m.Value).ToArray();
+        if(storage.Length!=53 || storage.Distinct().Count()!=53) throw new InvalidDataException();
+    }
     var nodes=new List<byte[]>();
     var tensors=new List<byte[]>();
     string Tensor(byte[] bytes, params int[] dims)
@@ -122,7 +147,7 @@ static byte[] ConvertGeneral(string path,int n)
     }
     string Parameter(params int[] dims)
     {
-        using var stream=zip.GetEntry("archive/data/"+tensors.Count)!.Open();
+        using var stream=zip.GetEntry("archive/data/"+(storage?[tensors.Count]??tensors.Count.ToString()))!.Open();
         byte[] raw=new byte[4*dims.Aggregate(1,(a,b)=>a*b)];
         stream.ReadExactly(raw);
         if(stream.ReadByte()!=-1) throw new InvalidDataException();
@@ -136,12 +161,13 @@ static byte[] ConvertGeneral(string path,int n)
     }
     static byte[] Attr(string key,int type,byte[] field)=>Field(5,Str(1,key),Int(20,type),field);
     var v="x";
-    for(int i=0;i<34;i++)
+    int last=anime?17:33;
+    for(int i=0;i<=last;i++)
     {
-        int channels=i==33?48:64;
+        int channels=i==last?48:64;
         v=Node("Conv",[v,Parameter(channels,i==0?3:64,3,3),Parameter(channels)],
             Attr("pads",7,Join(Int(8,1),Int(8,1),Int(8,1),Int(8,1))));
-        if(i<33) v=Node("PRelu",[v,Parameter(64,1,1)]);
+        if(i<last) v=Node("PRelu",[v,Parameter(64,1,1)]);
     }
     v=Node("DepthToSpace",[v],Attr("blocksize",2,Int(3,4)),Attr("mode",3,Str(4,"CRD")));
     var scales=Tensor(new float[]{1,1,4,4}.SelectMany(f=>BitConverter.GetBytes(f)).ToArray(),4);

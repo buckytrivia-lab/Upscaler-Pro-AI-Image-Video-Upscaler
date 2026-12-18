@@ -1,4 +1,4 @@
-﻿using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
@@ -6,7 +6,7 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
 // Isolated photographic comparison. No experiment weights enter the application.
-internal static class Quality
+internal static partial class Quality
 {
     const int N = 128, M = 512;
     static readonly string[] Cases = ["astronaut.png","jpeg","blur","rocket.jpg","brick.png","grass.png","text","illustration"];
