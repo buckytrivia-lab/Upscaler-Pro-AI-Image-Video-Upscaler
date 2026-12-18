@@ -38,6 +38,7 @@ internal static class VideoProcessor
     {
         internal long Count, Start, End, AudioStart, AudioEnd;
         internal int Blocks;
+        internal bool Preroll;
 
         internal void Add(int index, long pts, long duration)
         {
@@ -50,6 +51,10 @@ internal static class VideoProcessor
             else
             {
                 if (Blocks++ == 0) AudioStart = pts;
+                // MF can clamp the negative timestamp of a priming AAC packet to zero.
+                // Recognize just one completely overlapping leading packet.
+                else if (Blocks == 2 && pts == 0 && AudioStart == 0 && AudioEnd == duration)
+                    Preroll = true;
                 else if (Math.Abs(pts - AudioEnd) > 10000) throw new VideoTimingException("Discontinuous audio is unsupported.");
                 AudioEnd = checked(pts + duration);
             }
@@ -67,11 +72,20 @@ internal static class VideoProcessor
         }
     }
 
+    internal static void ValidateImport(string path, VideoInfo info, CancellationToken token)
+    {
+        using var lifetime = new MediaLifetime();
+        long bytes = checked((long)info.Width * info.Height * 4);
+        if (bytes > Math.Min(Array.MaxLength, MemoryBudget.Available() / 4))
+            throw new NotSupportedException("Insufficient memory to decode this frame size.");
+        Verify(path, info, new byte[bytes], new byte[65536], token, null, false).Validate(info, null);
+    }
+
     private static Timeline Verify(string path, VideoInfo info, byte[] frame, byte[] pcm, CancellationToken token,
         IProgress<VideoProgress>? progress, bool output)
     {
         using var reader = new Media();
-        reader.Open(path, info.Width, info.Height, false, !info.Audio, info.Rate);
+        reader.Open(path, info.Width, info.Height, false, !info.Audio, info.Rate, hz: info.Hz, channels: info.OutputChannels);
         var timeline = new Timeline();
         var tick = Stopwatch.StartNew();
         while (true)
@@ -126,9 +140,9 @@ internal static class VideoProcessor
             using (sink)
             using (var reader = new Media())
             {
-                reader.Open(source, info.Width, info.Height, false, !info.Audio, info.Rate);
+                reader.Open(source, info.Width, info.Height, false, !info.Audio, info.Rate, hz: info.Hz, channels: info.OutputChannels);
                 // Negotiate encoder input and output before the first source frame goes through AI.
-                sink.Open(temp, w, h, true, !info.Audio, info.Rate, bitrate: bitrate, exclusive: true);
+                sink.Open(temp, w, h, true, !info.Audio, info.Rate, hz: info.Hz, channels: info.OutputChannels, bitrate: bitrate, exclusive: true);
                 var timeline = new Timeline();
                 long last = -250;
                 while (true)
@@ -139,6 +153,7 @@ internal static class VideoProcessor
                     timeline.Add(stream, pts, duration);
                     if (stream == 1)
                     {
+                        if (original.Preroll && timeline.Blocks == 1) continue;
                         sink.Write(1, pcm.AsSpan(0, len), pts, duration);
                         continue;
                     }
@@ -167,6 +182,7 @@ internal static class VideoProcessor
             progress?.Report(new(100, "Validating video and audio…"));
             var saved = Media.Inspect(temp);
             if (saved.Problem != null || saved.Width != w || saved.Height != h || saved.Audio != info.Audio ||
+                saved.Hz != info.Hz || saved.Channels != info.OutputChannels || (info.Audio && saved.AudioCodec != "AAC") ||
                Math.Abs(saved.Fps - info.Fps) > 0.0001)
                 throw new InvalidDataException(saved.Problem ?? "Output format or dimensions changed.");
             Verify(temp, saved, output, pcm, token, progress, true).Validate(saved, original);

@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
-using Windows.Storage;
+
 using Upscaler_Pro___AI_Image___Video_Upscaler.Video;
 using Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 
@@ -33,13 +33,12 @@ public sealed partial class MainPage
             else if (unsupported.Count != 0)
             {
                 title = $"Unsupported {kind}";
-                message = (video ? "The selected video format or codec is not supported. Please select a compatible video file."
-                    : "The selected image format is not supported. Please select a compatible image file.") + "\n\n" + unsupported[0];
+                message = unsupported[0] + "\n\nThis file has not been added to the queue.";
             }
             else
             {
                 title = "Unable to open file";
-                message = "This file could not be opened. Please check that it is accessible and not damaged.";
+                message = unreadable[0] + "\n\nThis file could not be opened. Please check that it is accessible and not damaged.";
             }
         }
         else
@@ -50,6 +49,17 @@ public sealed partial class MainPage
             message = string.Join("\n\n", Group("Added", added), Group("Already in queue", duplicates),
                 Group("Unsupported", unsupported), Group("Unable to open", unreadable));
         }
+        if (video && unsupported.Count + unreadable.Count > 0)
+            message += "\n\nSupported video input\n" + Media.Requirements;
+        await ShowNotice(title, message);
+    }
+
+    private async void ShowFormats(object sender, RoutedEventArgs args) =>
+        await ShowNotice("Supported video input", Media.Requirements +
+            "\n\nWindows must decode the entire file with consistent timestamps. Output size and graphics availability are checked separately.");
+
+    private async Task ShowNotice(string title, string message)
+    {
         await dialogs.WaitAsync();
         try
         {
@@ -59,7 +69,7 @@ public sealed partial class MainPage
             {
                 Title = title,
                 CloseButtonText = "Close",
-                DefaultButton = ContentDialogButton.Close,
+                CloseButtonStyle = (Style)Application.Current.Resources["DialogAccent"],
                 XamlRoot = XamlRoot,
                 RequestedTheme = ((FrameworkElement)host.Content).RequestedTheme,
                 Content = new ScrollViewer { MaxHeight = 320, Content = body, IsTabStop = true }
@@ -71,21 +81,27 @@ public sealed partial class MainPage
         finally { dialogs.Release(); }
     }
 
-    private static async Task<VideoInfo> ReadVideo(FileInfo file, CancellationToken token)
+    private static VideoInfo ReadVideo(FileInfo file, CancellationToken token)
     {
-        try { return Media.Inspect(file.FullName); }
-        catch (Exception ex) when (ex is not (OperationCanceledException or IOException or UnauthorizedAccessException) && file.Exists)
+        VideoInfo? info = null;
+        using var guard = file.OpenRead();
+        string container = Media.ContainerName(guard);
+        try
         {
-            // A Shell property handler may recognize an older container even when
-            // Media Foundation cannot open it. Keep the row, never approve export.
-            var source = await StorageFile.GetFileFromPathAsync(file.FullName).AsTask(token);
-            var properties = await source.Properties.GetVideoPropertiesAsync().AsTask(token);
-            if (properties.Width > 0 && properties.Height > 0)
-                return new((int)properties.Width, (int)properties.Height, 0, properties.Duration.Ticks, false, "", 0, 0,
-                    "Windows could not validate this container or codec for export.");
-            if (ex is NotSupportedException || ex.HResult == unchecked((int)0xC00D36C4))
-                throw new NotSupportedException("Windows could not identify a supported video stream.", ex);
-            throw;
+            info = Media.Inspect(file.FullName);
+            if (info.Problem != null) throw new NotSupportedException(info.Problem);
+            VideoProcessor.ValidateImport(file.FullName, info, token);
+            return info;
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException or UnauthorizedAccessException))
+        {
+            string detected = info?.Description ?? $"Detected format: {container}\nVideo codec: Unidentified\nAudio: Unidentified";
+            string reason = ex switch
+            {
+                NotSupportedException or InvalidDataException or VideoTimingException => ex.Message,
+                _ => $"Windows could not decode the file. Check the codec or file integrity (0x{ex.HResult:X8})."
+            };
+            throw new NotSupportedException($"\n{detected}\n{reason}", ex);
         }
     }
 
@@ -114,11 +130,11 @@ public sealed partial class MainPage
                             try
                             {
                                 var file = new FileInfo(MediaImport.Normalize(path));
-                                if (seen.Contains(file.FullName)) { duplicates.Add(file.FullName); continue; }
+                                if (seen.Contains(file.FullName)) { duplicates.Add(file.Name); continue; }
                                 MediaJob job;
                                 if (target.Video)
                                 {
-                                    var clip = await ReadVideo(file, token);
+                                    var clip = ReadVideo(file, token);
                                     job = new(file, (uint)clip.Width, (uint)clip.Height, clip);
                                 }
                                 else
@@ -126,22 +142,20 @@ public sealed partial class MainPage
                                     var info = await ImageProcessor.InspectAsync(file.FullName, token);
                                     job = new(file, info.Width, info.Height, null);
                                 }
-                                if (job.Clip?.Problem is string problem)
-                                    unsupported.Add($"{job.Source} · Listed only · {problem}");
-                                else added.Add(job.Source);
+                                added.Add(file.Name);
                                 seen.Add(file.FullName);
                                 await channel.Writer.WriteAsync(job, token);
                             }
-                            catch (NotSupportedException e) { unsupported.Add($"{path} · {e.Message}"); }
+                            catch (NotSupportedException e) { unsupported.Add($"{Path.GetFileName(path)} · {e.Message}"); }
                             catch (Exception e) when (!token.IsCancellationRequested)
                             {
                                 if (e.HResult == unchecked((int)0x88982F50) && !target.Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
-                                    unsupported.Add($"{path} · Unrecognized image format");
-                                else unreadable.Add($"{path} · Check file access or damage");
+                                    unsupported.Add($"{Path.GetFileName(path)} · Unrecognized image format");
+                                else unreadable.Add(Path.GetFileName(path) + (target.Video ? "\nFormat, video codec and audio could not be identified." : " · Check file access or damage"));
                             }
                         }
                     }
-                    catch (Exception) when (!token.IsCancellationRequested) { unreadable.Add($"{root} · Cannot read folder"); }
+                    catch (Exception) when (!token.IsCancellationRequested) { unreadable.Add($"{Path.GetFileName(root)} · Cannot read folder"); }
                 }
             }
             finally { channel.Writer.TryComplete(); }

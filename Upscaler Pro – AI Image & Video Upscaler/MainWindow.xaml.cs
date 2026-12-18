@@ -76,6 +76,7 @@ namespace Upscaler_Pro___AI_Image___Video_Upscaler
                 new TextBlock { Text = "Applies to images and videos. Clear to use Downloads → Upscaled.", TextWrapping = TextWrapping.Wrap },
                 reset, error } };
             var dialog = new ContentDialog { XamlRoot = root, RequestedTheme = previous, Title = "Settings",
+                PrimaryButtonStyle = (Style)Application.Current.Resources["DialogAccent"],
                 Content = content, PrimaryButtonText = "Save", CloseButtonText = "Cancel", IsPrimaryButtonEnabled = !_store.Unreadable };
             if (_store.Unreadable) Warn("Saved settings are unreadable or incompatible. The file is preserved. Select a destination in each workspace.");
             themes.SelectionChanged += (_, _) => Shell.RequestedTheme = dialog.RequestedTheme = (ElementTheme)themes.SelectedIndex;

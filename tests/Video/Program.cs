@@ -5,7 +5,7 @@ using Upscaler_Pro___AI_Image___Video_Upscaler.Imaging;
 try
 {
     await RunAsync(args);
-    return 0;
+    return Environment.ExitCode;
 }
 catch (Exception error)
 {
@@ -48,6 +48,46 @@ static async Task RunAsync(string[] args)
     if(args.FirstOrDefault()=="--fixtures")
     {
         await Fixtures.Prepare(args[1],args[2]);
+        return;
+    }
+    if(args.FirstOrDefault()=="--audio-check")
+    {
+        using var lifetime=new MediaLifetime();
+        foreach(var path in args.Skip(1))
+        {
+            var info=Media.Inspect(path);
+            using var reader=new Media();
+            reader.Open(path,info.Width,info.Height,false,false,info.Rate,hz:info.Hz,channels:info.OutputChannels);
+            byte[] frame=new byte[info.Width*info.Height*4],pcm=new byte[65536];
+            long end=0,total=0;
+            int n=0;
+            while(true)
+            {
+                var (stream,len,pts,d)=reader.Read(frame,pcm);
+                if(stream<0) break;
+                if(stream!=1) continue;
+                if(n++<5 || Math.Abs(pts-end)>10000) Console.WriteLine($"{n} {len} {pts} {d} gap {pts-end}");
+                total+=len;
+                end=pts+d;
+            }
+            Console.WriteLine($"end {end} bytes duration {total*1e7/info.Hz/info.OutputChannels/2}");
+        }
+        return;
+    }
+    if(args.FirstOrDefault()=="--validate")
+    {
+        foreach(var path in args.Skip(1))
+        {
+            var full=Path.GetFullPath(path);
+            try
+            {
+                var info=Media.Inspect(full);
+                if(info.Problem!=null) throw new NotSupportedException(info.Problem);
+                VideoProcessor.ValidateImport(full,info,default);
+                Console.WriteLine($"PASS {Path.GetFileName(path)} {info}");
+            }
+            catch(Exception e){Console.WriteLine($"{Path.GetFileName(path)} {e}"); Environment.ExitCode=1;}
+        }
         return;
     }
     if(args.FirstOrDefault()=="--streams")

@@ -43,7 +43,7 @@ internal sealed unsafe partial class Media : IDisposable
     }
     static void Id(nint p, Guid key, Guid value) =>
         Check(((delegate* unmanaged<nint, Guid*, Guid*, int>)Slot(p, 24))(p, &key, &value));
-    static nint Format(bool video, bool compressed, int w, int h, long rate, int bitrate = 0)
+    static nint Format(bool video, bool compressed, int w, int h, long rate, int bitrate = 0, int hz = 48000, int channels = 2)
     {
         Check(MFCreateMediaType(out var p));
         try
@@ -61,11 +61,11 @@ internal sealed unsafe partial class Media : IDisposable
             }
             if (!video)
             {
-                Set(p, "37e48bf5-645e-4c5b-89de-ada9e29b696a", 2);
-                Set(p, "5faeeae7-0290-4c31-9e8a-c534f68d9dba", 48000);
+                Set(p, "37e48bf5-645e-4c5b-89de-ada9e29b696a", channels);
+                Set(p, "5faeeae7-0290-4c31-9e8a-c534f68d9dba", hz);
                 Set(p, "f2deb57f-40fa-4764-aa33-ed4f2d1ff669", 16);
-                Set(p, "1aab75c8-cfef-451c-ab95-ac034b8e1731", compressed ? 16000 : 192000);
-                if (!compressed) Set(p, "322de230-9eeb-43bd-ab7a-ff412251541d", 4);
+                Set(p, "1aab75c8-cfef-451c-ab95-ac034b8e1731", compressed ? 16000 : hz * channels * 2);
+                if (!compressed) Set(p, "322de230-9eeb-43bd-ab7a-ff412251541d", channels * 2);
             }
             return p;
         }
@@ -79,7 +79,7 @@ internal sealed unsafe partial class Media : IDisposable
     nint reader, writer, stream;
     internal long FrameRate { get; private set; }
     internal const long FixtureRate = (10L << 32) | 1;
-    internal void Open(string path, int width, int height, bool write, bool videoOnly = false, long fps = FixtureRate, bool dxva = false, int bitrate = 0, bool exclusive = false)
+    internal void Open(string path, int width, int height, bool write, bool videoOnly = false, long fps = FixtureRate, bool dxva = false, int bitrate = 0, bool exclusive = false, int hz = 48000, int channels = 2)
     {
         widthPixels = width; heightPixels = height;
         Check(MFCreateAttributes(out var attr, 2));
@@ -109,13 +109,13 @@ internal sealed unsafe partial class Media : IDisposable
         if (!write && videoOnly) Check(((delegate* unmanaged<nint, int, int, int>)Slot(reader, 4))(reader, -4, 1));
         for (int i = 0; i < (videoOnly ? 1 : 2); i++)
         {
-            var raw = Format(i == 0, false, write ? width : 0, height, fps);
+            var raw = Format(i == 0, false, write ? width : 0, height, fps, 0, hz, channels);
             nint encoded = 0;
             try
             {
                 if (write)
                 {
-                    encoded = Format(i == 0, true, width, height, fps, bitrate);
+                    encoded = Format(i == 0, true, width, height, fps, bitrate, hz, channels);
                     int index;
                     Check(((delegate* unmanaged<nint, nint, int*, int>)Slot(writer, 3))(writer, encoded, &index));
                     if (index != i) throw new InvalidDataException();

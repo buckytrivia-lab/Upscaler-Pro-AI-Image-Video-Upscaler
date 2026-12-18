@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Application
     x:Class="Upscaler_Pro___AI_Image___Video_Upscaler.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -21,8 +21,12 @@
                     <SolidColorBrush x:Key="OnOrange" Color="#19130F" />
                     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF801D" />
                     <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF963F" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#FF963F" />
                     <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#E7761B" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#E7761B" />
                     <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#19130F" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#19130F" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#19130F" />
                     <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF963F" />
                     <SolidColorBrush x:Key="AccentFillColorSelectedTextBackgroundBrush" Color="#FF801D" />
                 </ResourceDictionary>
@@ -36,8 +40,12 @@
                     <SolidColorBrush x:Key="OnOrange" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#B24800" />
                     <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#993F00" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#993F00" />
                     <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#823400" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#823400" />
                     <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#A54100" />
                     <SolidColorBrush x:Key="AccentFillColorSelectedTextBackgroundBrush" Color="#B24800" />
                 </ResourceDictionary>
@@ -51,12 +59,20 @@
                     <SolidColorBrush x:Key="OnOrange" Color="{ThemeResource SystemColorHighlightTextColor}" />
                     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="{ThemeResource SystemColorHighlightTextColor}" />
                     <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="{ThemeResource SystemColorHotlightColor}" />
                     <SolidColorBrush x:Key="AccentFillColorSelectedTextBackgroundBrush" Color="{ThemeResource SystemColorHighlightColor}" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+            <Style x:Key="DialogAccent" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
+                <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

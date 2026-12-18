@@ -5,8 +5,12 @@ using System.Runtime.InteropServices;
 namespace Upscaler_Pro___AI_Image___Video_Upscaler.Video;
 
 internal sealed record VideoInfo(int Width, int Height, long Rate, long Duration, bool Audio,
-    string Codec, int Profile, int Interlace, string? Problem)
+    string Codec, int Profile, int Interlace, string? Problem, string Container, string AudioCodec, int Hz, int Channels)
 {
+    internal string Description => $"Detected format: {Container}\nVideo codec: {Codec}\nAudio: " +
+        (Audio ? $"{AudioCodec}, {Hz} Hz, {Channels} channel(s)" : "None");
+
+    internal int OutputChannels => Channels == 6 ? 2 : Channels;
     internal double Fps => (Rate >> 32) / (double)(uint)Rate;
     internal string? ScaleIssue(int scale)
     {
@@ -113,6 +117,32 @@ internal sealed unsafe partial class Media
         return profile;
     }
 
+    private static readonly System.Collections.Generic.HashSet<string> AudioFormats = ["AAC", "PCM", "MP3"];
+    internal static string Requirements => "Progressive 8-bit SDR H.264 (Baseline, Main or High), constant frame rate, square pixels, no rotation. Verified in MP4. Silent or one mono/stereo track at 44.1 or 48 kHz. Native decoder required. Audio candidates: " + string.Join(", ", AudioFormats) + ".";
+
+    internal static string ContainerName(Stream file)
+    {
+        Span<byte> header = stackalloc byte[4096];
+        var bytes = header[..file.ReadAtLeast(header, header.Length, false)];
+        if (bytes.Length < 12) return "Unidentified";
+        if (bytes.StartsWith("RIFF"u8) && bytes[8..].StartsWith("AVI "u8)) return "AVI";
+        if (bytes.StartsWith(new byte[] { 0x30,0x26,0xb2,0x75,0x8e,0x66,0xcf,0x11,0xa6,0xd9,0,0xaa,0,0x62,0xce,0x6c })) return "ASF (Windows Media)";
+        if (bytes.StartsWith(new byte[] { 0x1a,0x45,0xdf,0xa3 }))
+        {
+            if (bytes.IndexOf("webm"u8) >= 0) return "WebM";
+            if (bytes.IndexOf("matroska"u8) >= 0) return "Matroska";
+            return "EBML";
+        }
+        if (!bytes[4..].StartsWith("ftyp"u8)) return "Unidentified";
+        return System.Text.Encoding.ASCII.GetString(bytes[8..12]) switch
+        {
+            "qt  " => "QuickTime",
+            "M4V " => "M4V",
+            "isom" or "iso2" or "mp41" or "mp42" or "avc1" => "MP4 / ISO BMFF",
+            _ => "ISO BMFF"
+        };
+    }
+
     internal static VideoInfo Inspect(string path)
     {
         using var lifetime = new MediaLifetime();
@@ -133,7 +163,8 @@ internal sealed unsafe partial class Media
         }
         int w = 0, h = 0, videos = 0, audios = 0, profile = 0, interlace = 0;
         long rate = 0;
-        string codec = "";
+        string codec = "", audio = "None";
+        int hz = 0, channels = 0;
         string? problem = null;
         Guid subKey = new("f7e34c9a-42e8-4714-b74b-cb29d72c35e5");
         for (int index = 0; index < 3; index++)
@@ -149,9 +180,13 @@ internal sealed unsafe partial class Media
                 if (major == Sub("73647561"))
                 {
                     audios++;
-                    if (sub != Sub("00001610") || Number(type, new("37e48bf5-645e-4c5b-89de-ada9e29b696a"), 0) != 2 ||
-                       Number(type, new("5faeeae7-0290-4c31-9e8a-c534f68d9dba"), 0) != 48000)
-                        problem ??= "Audio export requires stereo AAC at 48 kHz.";
+                    channels = Number(type, new("37e48bf5-645e-4c5b-89de-ada9e29b696a"), 0);
+                    hz = Number(type, new("5faeeae7-0290-4c31-9e8a-c534f68d9dba"), 0);
+                    audio = sub == Sub("00001610") ? "AAC" : sub == Sub("00000055") ? "MP3" :
+                        sub == Sub("00000001") ? "PCM" : sub == Sub("000000ff") ? "Raw AAC" : sub == Sub("00000161") ? "WMA2" : $"Subtype {sub:D}";
+                    if (!AudioFormats.Contains(audio)) problem ??= $"Unsupported audio codec ({audio}).";
+                    else if (channels is not (1 or 2) && !(channels == 6 && audio == "AAC")) problem ??= "Only mono and stereo audio are supported.";
+                    else if (hz is not (44100 or 48000)) problem ??= $"Unsupported audio rate ({hz} Hz).";
                     continue;
                 }
                 if (major != Sub("73646976")) { problem ??= "Extra tracks are not supported."; continue; }
@@ -184,7 +219,7 @@ internal sealed unsafe partial class Media
         if (w < 1 || h < 1) throw new NotSupportedException("No readable video stream.");
         if (videos != 1 || audios > 1) problem = "Only one video and at most one audio track are supported.";
         if (duration <= 0 || rate >> 32 <= 0 || (uint)rate == 0) problem ??= "Missing duration or frame rate.";
-        return new(w, h, rate, duration, audios == 1, codec, profile, interlace, problem);
+        return new(w, h, rate, duration, audios == 1, codec, profile, interlace, problem, ContainerName(file), audio, hz, channels);
     }
 
     [DllImport("ole32.dll")]
