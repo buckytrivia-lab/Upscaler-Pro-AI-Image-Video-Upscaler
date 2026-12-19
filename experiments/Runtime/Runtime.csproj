@@ -1,13 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <Nullable>annotations</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ML>$(NuGetPackageRoot)microsoft.windows.ai.machinelearning\2.5.103</ML>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Upscaler Pro – AI Image &amp; Video Upscaler/Imaging/JpegCleanup.cs" Link="JpegCleanup.cs" />
+    <Compile Include="../../Upscaler Pro – AI Image &amp; Video Upscaler/Video/Media.cs" Link="Video/Media.cs" />
+    <Compile Include="../../Upscaler Pro – AI Image &amp; Video Upscaler/Video/VideoInfo.cs" Link="Video/VideoInfo.cs" />
     <PackageReference Include="System.Numerics.Tensors" Version="9.0.0" />
     <Reference Include="Microsoft.ML.OnnxRuntime" HintPath="$(ML)\lib\net8.0-windows10.0.17763.0\Microsoft.ML.OnnxRuntime.dll" />
     <None Include="$(ML)\runtimes\win-x64\native\*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

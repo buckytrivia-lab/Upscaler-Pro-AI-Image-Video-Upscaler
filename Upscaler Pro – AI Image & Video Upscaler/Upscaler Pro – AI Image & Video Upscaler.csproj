@@ -10,6 +10,7 @@
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
     <PublishProfile Condition="Exists('Properties\PublishProfiles\win-$(Platform).pubxml')">win-$(Platform).pubxml</PublishProfile>
     <UseWinUI>true</UseWinUI>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <WinUISDKReferences>false</WinUISDKReferences>
     <EnableMsixTooling>true</EnableMsixTooling>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -17,6 +18,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="Assets\QuickSRNetLarge-0.69.0\quicksrnetlarge.onnx;Assets\QuickSRNetLarge-0.69.0\quicksrnetlarge.data" />
+    <Content Include="Assets\QuickSRNetSmall-0.69.0\quicksrnetsmall.onnx;Assets\QuickSRNetSmall-0.69.0\quicksrnetsmall.data;Assets\QuickSRNetSmall-0.69.0\*-license.txt" />
     <Content Include="Assets\SplashScreen.scale-200.png" />
     <Content Include="Assets\LockScreenLogo.scale-200.png" />
     <Content Include="Assets\Square150x150Logo.scale-200.png" />
@@ -71,4 +74,7 @@
     <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
     <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
   </PropertyGroup>
+  <ItemGroup Condition="'$(VideoSmoke)'=='true'">
+    <Compile Include="../tests/Packaged/VideoSmoke.cs" Link="Tests/VideoSmoke.cs" />
+  </ItemGroup>
 </Project>

@@ -10,7 +10,69 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <!-- Other merged dictionaries here -->
             </ResourceDictionary.MergedDictionaries>
-            <!-- Other app resources here -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="ShellBrush" Color="#171719" />
+                    <SolidColorBrush x:Key="PageSurface" Color="#121214" />
+                    <SolidColorBrush x:Key="PanelBrush" Color="#202022" />
+                    <SolidColorBrush x:Key="PanelLine" Color="#38383A" />
+                    <SolidColorBrush x:Key="Muted" Color="#C8C8CD" />
+                    <SolidColorBrush x:Key="Orange" Color="#FF801D" />
+                    <SolidColorBrush x:Key="OnOrange" Color="#19130F" />
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF801D" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF963F" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#FF963F" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#E7761B" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#E7761B" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#19130F" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#19130F" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#19130F" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF963F" />
+                    <SolidColorBrush x:Key="AccentFillColorSelectedTextBackgroundBrush" Color="#FF801D" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="ShellBrush" Color="#F4F2EF" />
+                    <SolidColorBrush x:Key="PageSurface" Color="#FBFAF9" />
+                    <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="PanelLine" Color="#DED8D2" />
+                    <SolidColorBrush x:Key="Muted" Color="#665C52" />
+                    <SolidColorBrush x:Key="Orange" Color="#AA4400" />
+                    <SolidColorBrush x:Key="OnOrange" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#B24800" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#993F00" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#993F00" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#823400" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#823400" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#A54100" />
+                    <SolidColorBrush x:Key="AccentFillColorSelectedTextBackgroundBrush" Color="#B24800" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="ShellBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="PageSurface" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="PanelBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="PanelLine" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="Muted" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="Orange" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="OnOrange" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+                    <SolidColorBrush x:Key="AccentFillColorSelectedTextBackgroundBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <Style x:Key="DialogAccent" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                <Setter Property="Background" Value="{ThemeResource Orange}"/>
+                <Setter Property="Foreground" Value="{ThemeResource OnOrange}"/>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

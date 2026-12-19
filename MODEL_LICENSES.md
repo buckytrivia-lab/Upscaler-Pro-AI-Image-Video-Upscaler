@@ -35,3 +35,35 @@ Local nupkg bytes and SHA-256 in inventory order:
 - BuildTools 22427665 8A4264AE5B6294FBE74718F954FE276A5EE88C0DF2B2483A6E5F53CE2BE963D0
 - WinApp 60696485 85FC175F3101A4EA51E82F8EA3AF98F2AFF166F7DF0E1C82D3FE7B876B1BB6ED
 - Tensors 453618 B750243C36002A62B28B1AC5D3FBC284AD340BA1494CC36ACA110611A0B1F959
+
+## M5 distribution decision (historical, superseded in Phase A)
+
+Local developer selection only. The [Qualcomm model card](https://huggingface.co/qualcomm/QuickSRNetSmall) declares BSD-3-Clause but its license section points to the original implementation. Release-specific coverage for the separately supplied data remains unresolved. Keep the graph, weights and Real-ESRGAN out of Git and MSIX. No download occurs in the app. Use the exact v0.69.0 FP32 hashes above. No new production package reference.
+
+## Phase A bundled models — supersedes M5
+
+Both official v0.69.0 FP32 model manifests explicitly declare MODEL_LICENSE_BSD_3_CLAUSE and name the [AIMET license](https://github.com/quic/aimet-model-zoo/blob/develop/LICENSE.md). Qualcomm's [contribution policy](https://github.com/qualcomm/ai-hub-models/blob/main/CONTRIBUTING.md) ties license_type to the source weights. This is model-specific evidence separate from the [AI Hub implementation license](https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/LICENSE). Commercial binary redistribution permitted subject to reproducing notices, conditions and disclaimer and avoiding endorsement. Preserve both complete notices in Assets/QuickSRNetSmall-0.69.0 for both variants in every package. Recheck final Store layout at release.
+
+- [QuickSRNetSmall manifest](https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/quicksrnetsmall/manifest.yaml) and [asset list](https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/quicksrnetsmall/release-assets.yaml). Fast uses M3 graph and external data, unchanged hashes above.
+- [QuickSRNetLarge manifest](https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/quicksrnetlarge/manifest.yaml) and [publisher export](https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/quicksrnetlarge/releases/v0.69.0/quicksrnetlarge-onnx-float.zip). General AI. Unmodified FP32 ZIP 1,638,739 bytes SHA-256 1E502571294303218CD1C821888FEF24D2BAA01C1FE8295B0C58CE28137EEE07. ONNX 73,194 bytes 596DC76793299F0FFBFDA2C249C3617CE36B83B58A3AF9D89A6E5B82D5D40876. External weights 1,739,520 bytes 1022618A3C90F686155E9F8591967EC557583E530849FD56C7000C5A15355DBA.
+- The upstream Small metadata references a 3× checkpoint in its model history. The actual pinned release tensors and tests establish native 4× for both FP32 exports. Only these exact verified artifacts are approved. No model download, paid service or external installation. Real-ESRGAN remains local experiment only. Its 128² test conversion is 4,857,748 bytes SHA-256 167F385EEFE53D0079904F22EE07C09CFBA8CAE2F7FC9E854C923C1E2EDC246B.
+
+## Phase H · Investigation only, 2026-12-19
+
+No production or redistribution approval added. The following files are local under experiments/Runtime/obj. Sizes are bytes and hashes are SHA-256. License evidence is specific to the listed release and does not transfer to arbitrary conversions.
+
+- **XLSR**. [Qualcomm v0.69.0 model manifest](https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/xlsr/manifest.yaml) explicitly declares MODEL_LICENSE_BSD_3_CLAUSE and points to the [AIMET implementation license](https://github.com/quic/aimet-model-zoo/blob/develop/LICENSE.md). The [model card](https://huggingface.co/qualcomm/XLSR) also lists BSD-3-Clause. Commercial binary distribution under those terms requires retaining notices and disclaimers and avoiding endorsement. No advantage demonstrated for this product.
+- **Real-ESRGAN x4plus**. The [Qualcomm v0.69.0 model manifest](https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/real_esrgan_x4plus/manifest.yaml) separately declares MODEL_LICENSE_BSD_3_CLAUSE, linking the [upstream code license](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE). The [general model card](https://huggingface.co/qualcomm/Real-ESRGAN-x4plus) labels the license “other”. The pinned publisher manifest supports commercial redistribution subject to BSD notice, disclaimer and non-endorsement terms. Reconcile the card and verify upstream weight provenance and notices before shipping. Not approved.
+- **AnimeVideo v3**. [Upstream release](https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth), 2,504,012 B8A8376811077954D82CA3FCF476F1AC3DA3E8A68A4F4D71363008000A18B75D. Same BSD code as General x4v3, no separate commercial grant confirmed for either original PTH. Do not distribute. [Upstream configuration](https://github.com/xinntao/Real-ESRGAN/blob/master/inference_realesrgan.py) uses 16 inner convolutions for Anime and 32 for General. Local fixed-shape converter reads raw tensors by identifier from pinned archives without executing pickle. Anime opset 13 graph 2,488,208 D3740392E4274C22EE5B1EE7339A6CB0B6008BFA2D30C7C9D89658D105247D76. General graph as documented above. Independent PyTorch parity not established.
+- **Real-CUGAN**. [Bilibili code](https://github.com/bilibili/ailab/blob/main/Real-CUGAN/LICENSE) is MIT with notice retention. No independent redistribution grant verified for a specific [pretrained release](https://github.com/bilibili/ailab/tree/main/Real-CUGAN). Screened out before weight acquisition. No compatibility or timing claim.
+
+Unmodified FP32 publisher exports, no local model conversion for these two archives:
+
+| Artifact | Bytes | SHA-256 |
+|---|---:|---|
+| [XLSR ZIP](https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/xlsr/releases/v0.69.0/xlsr-onnx-float.zip) | 110184 | CC9BDA4CB78652B897675E2AF32E7A45398DB598531DC500FF0A0961519A8F1C |
+| xlsr.onnx | 53633 | 2EF465D28D7823DC02E9D5C208279EB224B6C451B2B764A6AA2B8066151AC3A3 |
+| xlsr.data | 110656 | D1B1DE67ED1729774719030E71E45C0A453C3ADF9664479548E29E34F5D7EABA |
+| [x4plus ZIP](https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/real_esrgan_x4plus/releases/v0.69.0/real_esrgan_x4plus-onnx-float.zip) | 62176233 | C3FA2805B924272FC881DE98CFBBEB343E9D1192FA93F2B1DFE8753B9AB65018 |
+| real_esrgan_x4plus.onnx | 3318007 | 880D0E5C6C805F4EA9B46603AA765C54B510990CB5377597FD0BE414ED5FC16B |
+| real_esrgan_x4plus.data | 66737664 | 28FADA125730D3C87D504D48DD8332837F65811EC431A570EA4919BA3EEE3287 |
