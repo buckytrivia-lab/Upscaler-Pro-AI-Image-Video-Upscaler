@@ -5,6 +5,9 @@
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="HyperlinkButtonForeground" Color="#FF963F"/>
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="#FF963F"/>
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="#FF963F"/>
                     <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#FF801D"/>
                     <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#573316"/>
                     <SolidColorBrush x:Key="AccentButtonBackground" Color="#FF801D"/>
@@ -27,6 +30,9 @@
                     <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#19130F"/>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="HyperlinkButtonForeground" Color="#993F00"/>
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="#993F00"/>
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="#993F00"/>
                     <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#AA4400"/>
                     <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#DED8D2"/>
                     <SolidColorBrush x:Key="AccentButtonBackground" Color="#AA4400"/>
@@ -49,6 +55,9 @@
                     <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FFFFFF"/>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="HyperlinkButtonForeground" Color="{ThemeResource SystemColorHotlightColor}"/>
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="{ThemeResource SystemColorHotlightColor}"/>
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="{ThemeResource SystemColorHotlightColor}"/>
                     <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="{ThemeResource SystemColorHighlightColor}"/>
                     <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="{ThemeResource SystemColorWindowTextColor}"/>
                     <SolidColorBrush x:Key="AccentButtonBackground" Color="{ThemeResource SystemColorHighlightColor}"/>
@@ -117,7 +126,7 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock x:Name="HardwareStatus" Style="{StaticResource Note}" AutomationProperties.LiveSetting="Polite"/>
-                                <TextBlock x:Name="HardwareWarning" Style="{StaticResource Note}" Visibility="Collapsed"/>
+                                <TextBlock x:Name="HardwareWarning" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Note}" Visibility="Collapsed"/>
                             </StackPanel>
                             <Button Grid.Column="1" Style="{StaticResource SubtleButtonStyle}"
                                     AutomationProperties.Name="Hardware acceleration details" ToolTipService.ToolTip="Hardware acceleration details">
@@ -126,7 +135,7 @@
                                     <Flyout>
                                         <StackPanel MaxWidth="310" Spacing="8">
                                             <TextBlock x:Name="HardwareDetail" TextWrapping="Wrap"/>
-                                            <TextBlock TextWrapping="Wrap" Text="Processing times depend on graphics hardware, source and output resolution, upscale factor and selected AI model. Higher-performance GPUs can significantly reduce processing times."/>
+                                            <TextBlock TextWrapping="Wrap" Text="Upscaling performance depends on your graphics hardware, selected AI model and output resolution. Higher-performance graphics hardware can significantly reduce processing time."/>
                                         </StackPanel>
                                     </Flyout>
                                 </Button.Flyout>
@@ -189,21 +198,21 @@
                             <TextBlock Grid.Column="3" Style="{StaticResource ColumnTitle}" Text="Upscale resolution"/>
                                         </Grid>
                                         <Grid Grid.Row="1" ColumnDefinitions="50*,78*,108*,128*">
-                                            <TextBlock Style="{StaticResource Cell}" Text="{x:Bind FileType}" AutomationProperties.Name="Type"/>
-                                            <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Text="{x:Bind FileSize}" AutomationProperties.Name="Size"/>
-                                            <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Text="{x:Bind Resolution}" AutomationProperties.Name="Resolution"/>
-                                            <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Text="{x:Bind UpscaleResolution, Mode=OneWay}" AutomationProperties.Name="Upscale resolution"/>
+                                            <TextBlock Style="{StaticResource Cell}" Text="{x:Bind FileType}" ToolTipService.ToolTip="{x:Bind FileType}"/>
+                                            <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Text="{x:Bind FileSize}" ToolTipService.ToolTip="{x:Bind FileSize}"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Text="{x:Bind Resolution}" ToolTipService.ToolTip="{x:Bind Resolution}"/>
+                                            <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Text="{x:Bind UpscaleResolution, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind UpscaleResolution, Mode=OneWay}"/>
                                         </Grid>
                                     </Grid>
                                     <Border Grid.Column="3" HorizontalAlignment="Center" ToolTipService.ToolTip="{x:Bind Label, Mode=OneWay}" Background="{ThemeResource PanelLine}" Padding="8,5" CornerRadius="16" VerticalAlignment="Center">
                                         <TextBlock Text="{x:Bind Badge, Mode=OneWay}" FontWeight="SemiBold" FontSize="12" Foreground="{ThemeResource Orange}"/>
                                     </Border>
-                                    <Button Grid.Column="4" Padding="6" Click="Compare" Loaded="TrackCompare" Unloaded="UntrackCompare" IsEnabled="{x:Bind CanCompare, Mode=OneWay}" Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="Compare" ToolTipService.ToolTip="{x:Bind CompareHint}">
+                                    <Button Grid.Column="4" Padding="6" Click="Compare" Loaded="TrackCompare" Unloaded="UntrackCompare" IsEnabled="{x:Bind CanCompare, Mode=OneWay}" Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="Compare" AutomationProperties.HelpText="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind CompareHint}">
                                         <Viewbox Width="24" Height="16" Stretch="Uniform">
                                             <PathIcon Width="34" Height="21" Data="F0 M0,12 Q0,8 3,5 L6,2.5 Q7,2 9,2 L10,1 Q12,-1 14,1.5 Q16,0.5 18,1.5 Q20,-1 22,1 L23,2 Q25,2 26,2.5 L29,5 Q32,8 32,12 A7,7 0 0 1 18,12.7 Q16,13.5 14,12.7 A7,7 0 0 1 0,12 Z M2,12 A5,5 0 1 0 12,12 A5,5 0 1 0 2,12 Z M20,12 A5,5 0 1 0 30,12 A5,5 0 1 0 20,12 Z M14.5,9 A1.5,1.5 0 1 0 17.5,9 A1.5,1.5 0 1 0 14.5,9 Z M4,12 Q4,9 7,9 A0.7,0.7 0 0 1 7,10.4 Q5.4,10.4 5.4,12 A0.7,0.7 0 0 1 4,12 Z M22,12 Q22,9 25,9 A0.7,0.7 0 0 1 25,10.4 Q23.4,10.4 23.4,12 A0.7,0.7 0 0 1 22,12 Z"/>
                                         </Viewbox>
                                     </Button>
-                                    <Button Grid.Column="5" Padding="6" Click="Remove" Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="{x:Bind ActionName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ActionName, Mode=OneWay}">
+                                    <Button Grid.Column="5" Padding="6" Click="Remove" AutomationProperties.HelpText="{x:Bind Name}" Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="{x:Bind ActionName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ActionName, Mode=OneWay}">
                                         <FontIcon Glyph="&#xE711;" FontSize="14"/>
                                     </Button>
                                 </Grid>
@@ -216,7 +225,7 @@
                 <TextBlock Grid.Row="4" x:Name="Summary" Style="{StaticResource Note}"/>
                 <StackPanel Grid.Row="5" x:Name="Overall" Spacing="4">
                     <TextBlock x:Name="BatchCount"/>
-                    <ProgressBar x:Name="OverallBar" Foreground="{ThemeResource Orange}"/>
+                    <ProgressBar x:Name="OverallBar" AutomationProperties.Name="Finished batch jobs" Foreground="{ThemeResource Orange}"/>
                 </StackPanel>
                 <TextBlock Grid.Row="6" x:Name="Status" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
             </Grid>
@@ -229,12 +238,12 @@
                         <StackPanel Spacing="10">
                             <TextBlock Text="Enhancement" Style="{StaticResource Label}"/>
                             <ComboBox x:Name="Model" Header="AI model" HorizontalAlignment="Stretch" SelectedIndex="0">
-                                <ComboBoxItem Content="QuickSRNetLarge (General AI)"/>
-                                <ComboBoxItem Content="QuickSRNetSmall (Fast)"/>
+                                <ComboBoxItem Content="Enhanced Quality" ToolTipService.ToolTip="Prioritizes image detail and clarity with longer processing times."/>
+                                <ComboBoxItem Content="Fast Upscale" ToolTipService.ToolTip="Optimized for faster processing with balanced enhancement quality."/>
                             </ComboBox>
                             <ComboBox x:Name="VideoModel" Header="AI model" HorizontalAlignment="Stretch" SelectedIndex="0">
-                                <ComboBoxItem Content="QuickSRNetSmall (Fast)"/>
-                                <ComboBoxItem Content="QuickSRNetLarge (General AI)"/>
+                                <ComboBoxItem Content="Fast Upscale" ToolTipService.ToolTip="Optimized for faster processing with balanced enhancement quality."/>
+                                <ComboBoxItem Content="Enhanced Quality" ToolTipService.ToolTip="Prioritizes image detail and clarity with longer processing times."/>
                             </ComboBox>
                             <TextBlock Text="Scale"/>
                             <Grid x:Name="Scales" ColumnDefinitions="*,*,*" ColumnSpacing="8">

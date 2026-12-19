@@ -12,7 +12,10 @@ internal sealed record VideoOptions(int Scale, Enhancement Model, int Quality);
 internal sealed record VideoProgress(double Percent, string Stage);
 
 internal sealed class NoVideoGpuException() : NotSupportedException(
-    "Video AI upscaling requires compatible graphics hardware. No supported GPU is currently available on this device.");
+    NoVideoGpuException.Guidance)
+{
+    internal const string Guidance = "Video upscaling requires a compatible graphics processor. No supported GPU was detected. Update your graphics drivers or use a device with compatible graphics hardware.";
+}
 
 internal static class VideoProcessor
 {

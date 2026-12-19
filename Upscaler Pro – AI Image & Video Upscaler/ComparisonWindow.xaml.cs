@@ -31,10 +31,10 @@ public sealed partial class ComparisonWindow : Window
         width = result.Width;
         height = result.Height;
         Before.Text = $"Original · {job.Width} × {job.Height} · {job.Name}";
-        After.Text = $"Enhanced · {width} × {height} · {Path.GetFileName(job.Saved)}";
+        After.Text = $"Upscaled · {width} × {height} · {Path.GetFileName(job.Saved)}";
         ToolTipService.SetToolTip(Before, job.Source);
         ToolTipService.SetToolTip(After, job.Saved);
-        Engine.Text = result.Engine + " · Generated details may differ from the original.";
+        Engine.Text = job.DisplayEngine + " · Generated details may differ from the original.";
         Surface.KeyDown += (_, e) =>
         {
             if (e.Key == VirtualKey.Escape && AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)

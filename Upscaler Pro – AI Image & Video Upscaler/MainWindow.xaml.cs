@@ -22,6 +22,9 @@ namespace Upscaler_Pro___AI_Image___Video_Upscaler
         public MainWindow()
         {
             InitializeComponent();
+            var settingsPath = Path.Combine(ApplicationData.Current.LocalFolder.Path, "settings.json");
+            SelectTestSettings(ref settingsPath);
+            _store = new(settingsPath);
             Preferences = _store.Load();
             Shell.RequestedTheme = (ElementTheme)Preferences.Theme;
 
@@ -32,18 +35,28 @@ namespace Upscaler_Pro___AI_Image___Video_Upscaler
 
             // Navigate the root frame to the main page on startup.
             RootFrame.Navigate(typeof(MainPage), this);
+            Activated += (_, _) => UpdateCaption();
             Shell.Loaded += (_, _) => UpdateCaption();
             Shell.ActualThemeChanged += (_, _) => UpdateCaption();
         }
 
+        private readonly Windows.UI.ViewManagement.AccessibilitySettings accessibility = new();
+
         private void UpdateCaption()
         {
             var bar = AppWindow.TitleBar;
+            if (accessibility.HighContrast)
+            {
+                bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = bar.ButtonForegroundColor = null;
+                return;
+            }
             bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = Colors.Transparent;
             bar.ButtonForegroundColor = Shell.ActualTheme == ElementTheme.Dark ? Colors.White : Colors.Black;
         }
 
-        private readonly SettingsStore _store = new(Path.Combine(ApplicationData.Current.LocalFolder.Path, "settings.json"));
+        private readonly SettingsStore _store;
+        partial void SelectTestSettings(ref string path);
+        partial void ObserveSettings(ContentDialog dialog, ComboBox themes, TextBox folder);
         internal OutputSettings Preferences { get; private set; }
         internal string DefaultFolder { get; } = OutputFolder.Default();
         internal string Destination => _store.Unreadable ? "" : Preferences.Folder == "" ? DefaultFolder : Preferences.Folder;
@@ -124,6 +137,7 @@ namespace Upscaler_Pro___AI_Image___Video_Upscaler
                     deferral.Complete();
                 }
             };
+            ObserveSettings(dialog, themes, path);
             try { return await dialog.ShowAsync() == ContentDialogResult.Primary; }
             finally { Shell.RequestedTheme = (ElementTheme)Preferences.Theme; }
         }

@@ -23,8 +23,34 @@ public sealed partial class MainPage
             dialogTitle=dialog.Title.ToString()!;
             dialogCount++;
             Log($"Dialog {dialogTitle} · {dialog.ActualTheme} · {dialog.CloseButtonText}");
-            DispatcherQueue.TryEnqueue(()=>dialog.Hide());
+            DispatcherQueue.TryEnqueue(async ()=>{
+                await Task.Delay(400);
+                var button=FindButton(dialog,"Close");
+                Log("Close brush "+(button?.Background as Microsoft.UI.Xaml.Media.SolidColorBrush)?.Color);
+                dialog.Hide();
+            });
         };
+    }
+
+    private static Button? FindButton(DependencyObject root,string label)
+    {
+        if(root is Button b && b.Content?.ToString()==label) return b;
+        for(int i=0;i<Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);i++)
+            if(FindButton(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root,i),label) is Button child) return child;
+        return null;
+    }
+
+    private static async Task Capture(FrameworkElement shell,string file)
+    {
+        await Task.Delay(450);
+        var bitmap=new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+        await bitmap.RenderAsync(shell);
+        var pixels=await bitmap.GetPixelsAsync();
+        using var stream=File.Open(file,FileMode.CreateNew).AsRandomAccessStream();
+        var encoder=await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId,stream);
+        encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+            (uint)bitmap.PixelWidth,(uint)bitmap.PixelHeight,96,96,System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(pixels));
+        await encoder.FlushAsync();
     }
 
     partial void AttachSmoke() => Loaded+=Smoke;
@@ -45,6 +71,7 @@ public sealed partial class MainPage
             string src=Path.Combine(tests,"Video","obj","PhaseF");
             string output=Directory.CreateDirectory(Path.Combine(tests,"Video","obj","smoke-"+Guid.NewGuid().ToString("N"))).FullName;
             smokeLog=Path.Combine(output,"checks.log");
+            Application.Current.UnhandledException+=(_,e)=>Log($"Unhandled {e.Message} {e.Exception}");
             void Check(bool ok,string message)
             {
                 if(!ok) throw new Exception(message);
@@ -80,12 +107,45 @@ public sealed partial class MainPage
                 return;
             }
             var shell=(FrameworkElement)host.Content;
+            if(File.Exists(Path.Combine(shutdown,"theme.flag")))
+            {
+                var previous=host.Preferences;
+                host.TestDialog=(d,t,p)=>{t.SelectedIndex=1; p.Text=output;};
+                var cancel=host.SettingsAsync();
+                await WaitFor(()=>host.TestSettings?.ActualTheme==ElementTheme.Light);
+                Check(shell.ActualTheme==ElementTheme.Light,"Light preview");
+                host.TestSettings!.Hide();
+                await cancel;
+                Check(host.Preferences==previous && shell.RequestedTheme==(ElementTheme)previous.Theme,"Cancel restores theme");
+                host.TestDialog=(d,t,p)=>{t.SelectedIndex=2;p.Text=output;};
+                var save=host.SettingsAsync();
+                await WaitFor(()=>host.TestSettings?.ActualTheme==ElementTheme.Dark);
+                await Task.Delay(500);
+                var primary=FindButton(host.TestSettings!,"Save") ?? throw new Exception("Save missing");
+                Log("Save brush "+(primary.Background as Microsoft.UI.Xaml.Media.SolidColorBrush)?.Color);
+                new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(primary).Invoke();
+                Check(await save && host.Preferences.Theme==2,"Saved dark");
+                Log("DONE");
+                return;
+            }
+            bool endurance=File.Exists(Path.Combine(shutdown,"endurance.flag"));
+            if(endurance)
+            {
+                Check(shell.RequestedTheme==ElementTheme.Dark && Directory.Exists(host.Preferences.Folder),"Dark restart and folder");
+                shell.RequestedTheme=ElementTheme.Default;
+                await Task.Delay(400);
+                Log($"System resolves {shell.ActualTheme} scale {XamlRoot.RasterizationScale}");
+            }
             shell.RequestedTheme=ElementTheme.Light;
             videos.Folder=output;
             images.Folder=Directory.CreateDirectory(Path.Combine(output,"images")).FullName;
             await Switch(true);
             Log(HardwareStatus.Text);
             Check(VideoModel.SelectedIndex==0 && Model.SelectedIndex==0,"Independent model defaults");
+            Check((string)((ComboBoxItem)Model.SelectedItem).Content=="Enhanced Quality" &&
+                (string)((ComboBoxItem)VideoModel.SelectedItem).Content=="Fast Upscale" &&
+                ToolTipService.GetToolTip(Model) is string && ToolTipService.GetToolTip(VideoModel) is string,"Consumer names and help");
+            if(endurance) await Capture(shell,Path.Combine(output,"Light.png"));
             Check(Formats.Visibility==Visibility.Visible,"Format guidance visible");
             await ShowNotice("Supported video input",Video.Media.Requirements);
             Check(dialogCount==1 && dialogTitle=="Supported video input","Compatibility dialog");
@@ -129,10 +189,11 @@ public sealed partial class MainPage
             await Switch(true);
             await RunBatch();
             await Switch(false);
-            foreach(var job in videos.Items) Log(job.Label+" "+job.Saved);
+            foreach(var job in videos.Items) Log(job.Label+" "+Path.GetFileName(job.Saved));
             Check(videos.Items.All(j=>j.Ready && j.CanCompare && File.Exists(j.Saved)) &&
                 videos.Items[0].Saved!=videos.Items[1].Saved,"Video batch, compare enabled, collision-safe names");
             var first=videos.Items[0];
+            Check(first.Label.Contains("Fast Upscale"),"Video completion label");
             string moved=first.Saved+".hidden";
             File.Move(first.Saved,moved);
             try {await first.CheckOutputAsync();Check(!first.CanCompare,"Missing export disabled");}
@@ -144,12 +205,46 @@ public sealed partial class MainPage
             await imageRun;
             var imageJob=images.Items.Single();
             Check(imageJob.Ready && imageJob.CanCompare && File.Exists(imageJob.Saved),"Image AI export and comparison eligibility");
+            Check(imageJob.Label.Contains("Enhanced Quality"),"Image completion label");
+            if(endurance) await Capture(shell,Path.Combine(output,"Dark.png"));
             var comparison=new ComparisonWindow(imageJob,ElementTheme.Dark);
             comparison.Activate();
             try {await comparison.LoadAsync(imageJob); Log("PASS image comparison load");}
             finally { comparison.Close(); }
             var obj=Path.Combine(tests,"Video","obj");
             var g=Path.Combine(obj,"G");
+            if(endurance)
+            {
+                var source=new FileInfo(Path.Combine(g,"motion.mp4"));
+                var clip=Video.Media.Inspect(source.FullName);
+                var j=new MediaJob(source,(uint)clip.Width,(uint)clip.Height,clip)
+                {
+                    Result=new(Path.Combine(g,"motion-Fast.mp4"),1708,960,"QuickSRNetSmall")
+                };
+                using var process=System.Diagnostics.Process.GetCurrentProcess();
+                void Sample(string stage)
+                {
+                    process.Refresh();
+                    Log($"{stage} privateMiB={process.PrivateMemorySize64/1048576} handles={process.HandleCount}");
+                }
+                for(int pair=1;pair<=15;pair++)
+                {
+                    await ComparisonWindow.CloseTest(j,Log);
+                    await Task.Delay(2000);
+                    using(var f=File.Open(j.Source,FileMode.Open,FileAccess.Read,FileShare.None)){}
+                    using(var f=File.Open(j.Saved,FileMode.Open,FileAccess.Read,FileShare.None)){}
+                    Sample(pair<=3?$"Warm {pair*2}":$"Settled {pair*2}");
+                }
+                await Task.Delay(8000);
+                Sample("Idle");
+                GC.Collect();
+                await Task.Run(GC.WaitForPendingFinalizers);
+                GC.Collect();
+                await Task.Delay(3000);
+                Sample("Collected");
+                Log("DONE");
+                return;
+            }
             if(File.Exists(Path.Combine(g,"run-comparison.flag")))
             {
                 bool motionDone=false;
@@ -279,6 +374,7 @@ public sealed partial class ComparisonWindow
     {
         for(int i=0;i<2;i++)
         {
+            var watch=System.Diagnostics.Stopwatch.StartNew();
             var w=new ComparisonWindow(job,ElementTheme.Dark);
             w.Activate();
             try
@@ -288,9 +384,15 @@ public sealed partial class ComparisonWindow
                 if(!w.PlayButton.IsEnabled) throw new Exception("Not ready");
                 w.TogglePlayback(w,null!);
                 await Task.Delay(350);
+                log($"Playing {watch.ElapsedMilliseconds}ms");
+                watch.Restart();
                 if(i==1) w.Seek.Value=12;
             }
-            finally {w.Close();}
+            finally
+            {
+                w.Close();
+                log($"Closed {(i==1?"seeking":"playing")} {watch.ElapsedMilliseconds}ms");
+            }
             if(!w.disposed) throw new Exception("Players not released");
         }
         log("PASS close playing and pending seek");
@@ -348,5 +450,17 @@ public sealed partial class ComparisonWindow
             log($"end={w.ended} clock={w.timeline!.Position.TotalSeconds:F3}");
         }
         finally {w.Close();}
+    }
+}
+
+public sealed partial class MainWindow
+{
+    internal ContentDialog? TestSettings;
+    internal Action<ContentDialog,ComboBox,TextBox>? TestDialog;
+    partial void SelectTestSettings(ref string path) => path=Path.Combine(Path.GetDirectoryName(path)!,"smoke-settings.json");
+    partial void ObserveSettings(ContentDialog dialog, ComboBox themes, TextBox folder)
+    {
+        TestSettings=null;
+        dialog.Opened+=(_,_)=>{TestDialog?.Invoke(dialog,themes,folder);TestSettings=dialog;};
     }
 }

@@ -88,8 +88,18 @@ public sealed partial class MainPage : Page
         {
             if (args.WindowActivationState != WindowActivationState.Deactivated) CheckVisibleOutputs();
         };
-        Model.SelectionChanged += (_, _) => UpdateHardware();
-        VideoModel.SelectionChanged += (_, _) => UpdateHardware();
+        foreach (var selector in new[] { Model, VideoModel })
+        {
+            void DescribeSelection()
+            {
+                if (selector.SelectedItem is not ComboBoxItem item) return;
+                var description = ToolTipService.GetToolTip(item) as string ?? "";
+                ToolTipService.SetToolTip(selector, description);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(selector, description);
+            }
+            DescribeSelection();
+            selector.SelectionChanged += (_, _) => { DescribeSelection(); UpdateHardware(); };
+        }
         host.Closed += (_, _) =>
         {
             // Window.Close() may bypass AppWindow.Closing on programmatic shutdown.
@@ -181,10 +191,10 @@ public sealed partial class MainPage : Page
             {
                 probes.Remove(kind);
                 HardwareStatus.Text = video ? "Compatible GPU required" : "CPU processing available";
-                HardwareDetail.Text = video ? "Video AI upscaling requires compatible graphics hardware. No supported GPU is currently available on this device. Check your graphics drivers and restart the app."
-                    : "Image AI upscaling can run on the CPU.";
+                HardwareDetail.Text = video ? NoVideoGpuException.Guidance
+                    : "Images can still be upscaled on the CPU. Processing may take longer.";
                 HardwareWarning.Text = HardwareDetail.Text;
-                HardwareWarning.Visibility = Visible(video);
+                HardwareWarning.Visibility = Visibility.Visible;
             }
         }
         catch (OperationCanceledException) when (probeLifetime.IsCancellationRequested) { }
@@ -481,7 +491,7 @@ public sealed partial class MainPage : Page
             if (p.Completed > 0 && p.Completed < p.Total && clock.ElapsedMilliseconds - lastUpdate < 100) return;
             lastUpdate = clock.ElapsedMilliseconds;
             job.TilePercent = 100d * p.Completed / p.Total;
-            job.Update(JobState.Processing, $"{p.Provider} · {p.Completed}/{p.Total} tiles · {clock.Elapsed.TotalSeconds:F1}s");
+            job.Update(JobState.Processing, $"{job.TilePercent:F1}% · {p.Provider} · {p.Completed}/{p.Total} tiles · {clock.Elapsed.TotalSeconds:F1}s");
         });
         var progress = new Progress<string>(stage =>
         {
@@ -498,7 +508,7 @@ public sealed partial class MainPage : Page
             }, token);
             job.OutputRevision = File.GetLastWriteTimeUtc(job.Saved).Ticks;
             job.Elapsed = $"{clock.Elapsed.TotalSeconds:F1}s";
-            job.Update(JobState.Completed, $"{job.Elapsed} · {job.Result.Engine}");
+            job.Update(JobState.Completed, $"{job.Elapsed} · {job.DisplayEngine}");
             if (job.Result.Stats?.Provider == "CPU fallback")
             {
                 probes.Remove(settings.Model);
@@ -506,7 +516,8 @@ public sealed partial class MainPage : Page
                 {
                     hardwareRequest++;
                     HardwareStatus.Text = "Graphics acceleration unavailable";
-                    HardwareDetail.Text = "Image AI upscaling continued on the CPU.";
+                    HardwareWarning.Text = HardwareDetail.Text = "Image upscaling switched to the CPU. Processing may take longer.";
+                    HardwareWarning.Visibility = Visibility.Visible;
                 }
             }
             await job.CheckOutputAsync();
@@ -539,7 +550,8 @@ public sealed partial class MainPage : Page
         {
             if(job.State!=JobState.Processing || token.IsCancellationRequested || !ReferenceEquals(job.Snapshot,settings)) return;
             job.TilePercent=p.Percent;
-            job.Update(JobState.Processing,$"{clock.Elapsed.TotalSeconds:F1}s · {p.Stage}");
+            var percent = p.Percent is > 0 and < 100 ? $"{p.Percent:F1}% · " : "";
+            job.Update(JobState.Processing,$"{percent}{clock.Elapsed.TotalSeconds:F1}s · {p.Stage}");
         });
         try
         {
@@ -552,7 +564,7 @@ public sealed partial class MainPage : Page
             job.Elapsed=$"{clock.Elapsed.TotalSeconds:F1}s";
             job.TilePercent=100;
             job.OutputRevision = File.GetLastWriteTimeUtc(job.Saved).Ticks;
-            job.Update(JobState.Completed,$"{job.Elapsed} · {job.Result.Engine}");
+            job.Update(JobState.Completed,$"{job.Elapsed} · {job.DisplayEngine}");
             await job.CheckOutputAsync();
         }
         catch(OperationCanceledException)
@@ -592,7 +604,7 @@ public sealed partial class MainPage : Page
             if (await Windows.System.Launcher.LaunchFolderAsync(await StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(path)!))) return;
         }
         catch (Exception) { }
-        page.Message = "Unable to open " + path;
+        page.Message = $"Could not open the output folder for {Path.GetFileName(path)}. Check that the folder is still accessible.";
         Refresh();
     }
 

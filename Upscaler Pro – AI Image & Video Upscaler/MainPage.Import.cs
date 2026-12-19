@@ -28,7 +28,7 @@ public sealed partial class MainPage
             if (duplicates.Count != 0)
             {
                 title = video ? "Video already added" : "Image already added";
-                message = $"This {kind} is already in your queue. Duplicate entries are not added.";
+                message = $"This {kind} is already in your queue. Choose a different file to add another entry.";
             }
             else if (unsupported.Count != 0)
             {
@@ -51,6 +51,8 @@ public sealed partial class MainPage
         }
         if (video && unsupported.Count + unreadable.Count > 0)
             message += "\n\nSupported video input\n" + Media.Requirements;
+        if (!video && unsupported.Count + unreadable.Count > 0)
+            message += "\n\nChoose a complete JPEG or a still PNG with up to 8 bits per channel.";
         await ShowNotice(title, message);
     }
 

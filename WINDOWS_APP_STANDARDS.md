@@ -145,3 +145,10 @@ Verify boundaries against an independent single-window reference and a shifted g
 ## Media reliability checks
 
 Validate the encoded test fixture itself before relying on a negative test. Native encoders may normalize intended variable timestamps. Check cancellation after final validation at each collision-safe publication attempt. Test shutdown through the native window close request while processing, since direct programmatic close may bypass the cancellable closing event. Keep diagnostic logs free of personal paths and native error strings containing media names.
+
+## Packaged UI verification lessons
+
+- Resolve native dialog actions with application-specific theme keys. Inspect effective button brushes after the template loads, including an explicit app theme opposite the system appearance. Use Windows highlight and highlight-text colors in high contrast.
+- Verify Windows accessibility event subscriptions in the packaged desktop process. If an event is unavailable, sample current settings on activation and theme changes. Never make startup depend on an optional notification.
+- Isolate UI test preferences from user settings. Test preview, Cancel, Save and restart using the real dialog and store. Keep screenshots and diagnostic output outside tracked files.
+- Measure repeated media window opens and closes after warm-up. Include pending seeks, recovery time, settled handle counts and exclusive file reopen checks. Report forced collection separately and never add forced collection to production as a leak remedy.

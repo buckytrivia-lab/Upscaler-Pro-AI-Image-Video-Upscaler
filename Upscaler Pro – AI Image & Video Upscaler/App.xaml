@@ -70,8 +70,8 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <Style x:Key="DialogAccent" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
-                <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
-                <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
+                <Setter Property="Background" Value="{ThemeResource Orange}"/>
+                <Setter Property="Foreground" Value="{ThemeResource OnOrange}"/>
             </Style>
         </ResourceDictionary>
     </Application.Resources>

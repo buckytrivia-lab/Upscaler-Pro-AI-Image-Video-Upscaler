@@ -8,11 +8,11 @@
                     <ComboBoxItem Content="Slider"/><ComboBoxItem Content="Side-by-side"/>
                 </ComboBox>
                 <ToggleButton x:Name="Detail" Content="Detail mode" Click="Inspect" ToolTipService.ToolTip="Inspect output at 200%"/>
-                <Button Content="Fit" Click="Fit"/>
-                <Button Content="100%" Click="Actual"/>
-                <Button Content="−" AutomationProperties.Name="Zoom out" Click="ZoomOut"/>
-                <Button Content="+" AutomationProperties.Name="Zoom in" Click="ZoomIn"/>
-                <Button Content="Fullscreen" Click="Full"/>
+                <Button Content="Fit" ToolTipService.ToolTip="Fit both views to the window" Click="Fit"/>
+                <Button Content="100%" ToolTipService.ToolTip="Inspect the upscaled result at actual size" Click="Actual"/>
+                <Button Content="−" AutomationProperties.Name="Zoom out" ToolTipService.ToolTip="Zoom out" Click="ZoomOut"/>
+                <Button Content="+" AutomationProperties.Name="Zoom in" ToolTipService.ToolTip="Zoom in" Click="ZoomIn"/>
+                <Button Content="Fullscreen" ToolTipService.ToolTip="Toggle fullscreen (Esc to exit)" Click="Full"/>
                 <TextBlock x:Name="Factor" VerticalAlignment="Center"/>
             </StackPanel>
         </ScrollViewer>
@@ -22,7 +22,7 @@
         </Grid>
         <Grid Grid.Row="2" x:Name="Stage" Background="{ThemeResource ShellBrush}" SizeChanged="ResizeStage"
             PointerPressed="Down" PointerMoved="MovePointer" PointerReleased="Up" PointerCaptureLost="Up"
-            PointerWheelChanged="Wheel" IsTabStop="True" KeyDown="PanKey">
+            PointerWheelChanged="Wheel" IsTabStop="True" KeyDown="PanKey" AutomationProperties.Name="Comparison area" AutomationProperties.HelpText="Use the arrow keys to pan when zoomed in.">
             <Canvas x:Name="Left"><Image x:Name="Original" Stretch="Fill"/></Canvas>
             <Canvas x:Name="Right"><Image x:Name="Enhanced" Stretch="Fill"/></Canvas>
             <Border x:Name="Divider" Width="3" Background="{ThemeResource Orange}" HorizontalAlignment="Left">
@@ -34,7 +34,7 @@
                 <Button x:Name="PlayButton" Content="Play" Click="TogglePlayback" IsEnabled="False"/>
                 <Slider x:Name="Seek" Grid.Column="1" IsEnabled="False" StepFrequency="0.01" ValueChanged="SeekChanged" AutomationProperties.Name="Video position in seconds"/>
                 <TextBlock Grid.Column="2" x:Name="TimeLabel" VerticalAlignment="Center"/>
-                <ToggleButton Grid.Column="3" x:Name="Mute" Content="Mute" Click="AudioChanged"/>
+                <ToggleButton Grid.Column="3" x:Name="Mute" Content="Mute" ToolTipService.ToolTip="Mute original audio. Upscaled audio stays muted." Click="AudioChanged"/>
                 <Slider Grid.Column="4" x:Name="Volume" Maximum="100" Value="65" Width="90" ValueChanged="VolumeChanged" AutomationProperties.Name="Volume"/>
             </Grid>
             <TextBlock x:Name="PlaybackStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>

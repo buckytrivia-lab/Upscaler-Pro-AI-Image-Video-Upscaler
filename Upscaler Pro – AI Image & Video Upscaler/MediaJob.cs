@@ -14,6 +14,11 @@ public sealed partial class MediaJob : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
     public string Source { get; }
+    // Keep diagnostic engine identifiers unchanged in ImageResult.
+    internal string DisplayEngine => (Result?.Engine ?? "")
+        .Replace("QuickSRNetLarge", "Enhanced Quality", StringComparison.Ordinal)
+        .Replace("QuickSRNetSmall", "Fast Upscale", StringComparison.Ordinal);
+
     public string Name => Path.GetFileName(Source);
     internal uint Width { get; }
     internal uint Height { get; }

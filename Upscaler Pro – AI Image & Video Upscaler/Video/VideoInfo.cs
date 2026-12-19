@@ -120,7 +120,7 @@ internal sealed unsafe partial class Media
     private static readonly System.Collections.Generic.HashSet<string> AudioFormats = ["AAC", "PCM", "MP3"];
     private const string VerifiedContainers = "MP4 / AVI";
     internal const string Summary = VerifiedContainers + " · Details";
-    internal static string Requirements => VerifiedContainers + "\nProgressive 8-bit SDR H.264 (Baseline, Main or High), constant frame rate, square pixels, no rotation. Verified in MP4. Uncompressed progressive RGB24 AVI also supported. Silent or one mono/stereo track at 44.1 or 48 kHz. Six-channel AAC is converted to stereo. Native decoder required. Audio: " + string.Join(", ", AudioFormats) + ".";
+    internal static string Requirements => VerifiedContainers + "\nMP4: H.264 video (Baseline, Main or High). AVI: uncompressed RGB24 video.\n\nUse progressive 8-bit SDR video with a constant frame rate, square pixels and no rotation. Windows must be able to decode the file.\n\nAudio is optional. Use one mono or stereo track at 44.1 or 48 kHz (" + string.Join(", ", AudioFormats) + "). Six-channel AAC is converted to stereo.";
 
     internal static string ContainerName(Stream file)
     {
