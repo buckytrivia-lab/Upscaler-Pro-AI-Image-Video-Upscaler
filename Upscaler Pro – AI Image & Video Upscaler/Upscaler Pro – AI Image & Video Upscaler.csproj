@@ -53,9 +53,9 @@
     <PropertyGroup> above to opt out.
   -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="*" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="*" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="*" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.8.0" />
   </ItemGroup>
 
   <!--
@@ -71,9 +71,32 @@
   <PropertyGroup>
     <PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
     <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
-    <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
-    <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
+    <!-- Keep SDK projections byte-identical to Microsoft's redistributable binaries. -->
+    <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll;WinRT.Runtime.dll" />
+    <Content Include="Assets\Licenses\*.txt" />
+    <Content Include="$(NuGetPackageRoot)\system.numerics.tensors\9.0.0\THIRD-PARTY-NOTICES.TXT" Link="Assets\Licenses\Tensors-THIRD-PARTY-NOTICES.TXT" />
+    <Content Include="..\THIRD_PARTY_NOTICES.md;..\PRIVACY.md" Link="Assets\Licenses\%(Filename)%(Extension)" />
+    <Content Include="$(MSBuildProgramFiles32)\Windows Kits\10\Licenses\10.0.26100.0\sdk_license.rtf;$(MSBuildProgramFiles32)\Windows Kits\10\Licenses\10.0.26100.0\sdk_third_party_notices.rtf" Link="Assets\Licenses\%(Filename)%(Extension)" />
+    <Content Include="$(NuGetPackageRoot)\microsoft.windowsappsdk\2.7.2\license.txt" Link="Assets\Licenses\microsoft_windowsappsdk-license.txt" />
+    <Content Include="$(NuGetPackageRoot)\microsoft.windowsappsdk\2.7.2\NOTICE.txt" Link="Assets\Licenses\microsoft_windowsappsdk-NOTICE.txt" />
+    <Content Include="$(NuGetPackageRoot)\microsoft.windowsappsdk.winui\2.7.2\NOTICE.txt" Link="Assets\Licenses\microsoft_windowsappsdk_winui-NOTICE.txt" />
+    <Content Include="$(NuGetPackageRoot)\microsoft.windowsappsdk.ml\2.7.2\license.txt" Link="Assets\Licenses\microsoft_windowsappsdk_ml-license.txt" />
+    <Content Include="$(NuGetPackageRoot)\microsoft.windows.ai.machinelearning\2.5.103\license.txt" Link="Assets\Licenses\microsoft_windows_ai_machinelearning-license.txt" />
+    <Content Include="$(NuGetPackageRoot)\microsoft.windows.ai.machinelearning\2.5.103\ThirdPartyNotices.txt" Link="Assets\Licenses\microsoft_windows_ai_machinelearning-ThirdPartyNotices.txt" />
+    <Content Include="$(NuGetPackageRoot)\microsoft.web.webview2\1.0.3719.77\LICENSE.txt" Link="Assets\Licenses\microsoft_web_webview2-LICENSE.txt" />
+    <Content Include="$(NuGetPackageRoot)\microsoft.web.webview2\1.0.3719.77\NOTICE.txt" Link="Assets\Licenses\microsoft_web_webview2-NOTICE.txt" />
+    <Content Include="$(NuGetPackageRoot)\microsoft.netcore.app.runtime.win-x64\10.0.16\LICENSE.TXT" Link="Assets\Licenses\microsoft_netcore_app_runtime_win-x64-LICENSE.TXT" />
+    <Content Include="$(NuGetPackageRoot)\microsoft.netcore.app.runtime.win-x64\10.0.16\THIRD-PARTY-NOTICES.TXT" Link="Assets\Licenses\microsoft_netcore_app_runtime_win-x64-THIRD-PARTY-NOTICES.TXT" />
+  </ItemGroup>
+  <Target Name="ExcludeStandaloneDumpTool" AfterTargets="ResolveRuntimePackAssets" Condition="'$(Configuration)'=='Release'">
+    <ItemGroup>
+      <RuntimePackAsset Remove="@(RuntimePackAsset)" Condition="'%(RuntimePackAsset.Filename)%(RuntimePackAsset.Extension)'=='createdump.exe'" />
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)'=='createdump.exe'" />
+    </ItemGroup>
+  </Target>
   <ItemGroup Condition="'$(VideoSmoke)'=='true'">
     <Compile Include="../tests/Packaged/VideoSmoke.cs" Link="Tests/VideoSmoke.cs" />
   </ItemGroup>

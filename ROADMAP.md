@@ -196,3 +196,9 @@ Manual acceptance remains open for Windows high contrast, Windows Light with app
 - Kept production playback and inference unchanged. Corrected keyboard focus overlap in import guidance. Added opt-in handle sampling, window controls, mixed-import stress, cancellation and dispatcher timing checks. See PERFORMANCE.md for evidence.
 - Clean Debug and Release builds, packaged Release startup and shutdown, automated regression scenarios and keyboard dialog inspection passed. Manually check Windows contrast themes, Narrator, Windows Light with app Dark, focus and clipping at 125%, 150% and 200% across both workspaces and comparisons.
 - Entry c4f4882 synchronized. Commit suggestion “Trace native comparison resources and protect import dialog focus”. Push and live hash verification pending at drafting, recorded in the checkpoint report.
+
+## Phase L — local release preparation, partial
+
+Entered on synchronized main 44dc65f. Prepared the local 1.0.0.0 x64 MSIX, distribution notices, privacy draft and listing. Clean Release build and local packaged UI exports, settings restart and shutdown passed. WACK passed overall with an optional blocked-executables failure and analyzer limitations. See RELEASE.md for evidence, hardware scope, remaining high-contrast, DPI, Narrator and focus checks, K2 risks and required follow-up.
+
+Store association, approved artwork, public support and policy details, final distribution review, MSIXUPLOAD, clean install and uninstall testing and associated WACK remain open. Do not submit or advance to Phase M. Commit suggestion “Prepare Phase L local x64 release and document Store validation gates”. Push and live hash verification are recorded separately in the checkpoint report.
