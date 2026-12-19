@@ -371,3 +371,33 @@ After Debug cycle 50 the separate shutdown scenario exceeded a 30 s wait for act
 Normal Debug and Release x64 builds each had zero errors and warnings. Packaged tests ran in both configurations. Normal Release startup and shutdown passed after restoring the production build. All 71 image checks and 11 video safety cases passed, including pixel-identical image CPU recovery after injected GPU loss and video failure without CPU fallback. Verified all 15 production assets including four model file hashes and two license notices. No personal media or experimental models found. Network disconnection was not physically tested.
 
 At 100% scaling on Windows Dark, keyboard navigation switched workspaces, opened format guidance and returned focus on Escape. UI Automation exposed names and model help. System resolved Dark. Light preview, Cancel, Dark Save, folder persistence and restart passed. Dialog accents were #AA4400 in Light and #FF801D in Dark. Physical high contrast, Narrator speech, Windows Light with app Dark, visual focus and pointer states and 125%, 150% and 200% scaling remain manual checks.
+
+## Phase K2 — Native ownership and import diagnostics
+
+The packaged Release harness sampled its own x64 process handle table after warm-up and every ten closes. Each pair played the same motion comparison and closed once during playback and once during a seek. Samples include a two-second pause and exclusive reopen of both files. Thread and handle snapshots are adjacent, not atomic.
+
+| Stage | Private MiB | Threads | Handles | Event | Composition | File |
+|---|---:|---:|---:|---:|---:|---:|
+| Warm 6 | 406 | 81 | 2157 | 697 | 20 | 84 |
+| 50 | 441 | 74 | 2554 | 1106 | 64 | 76 |
+| 100 | 453 | 81 | 3116 | 1571 | 114 | 81 |
+| 150 | 443 | 78 | 3668 | 2034 | 164 | 80 |
+| 200 | 450 | 79 | 4114 | 2475 | 214 | 81 |
+| 56 s natural idle | 326 | 56 | 3939 | 2429 | 214 | 59 |
+| Test collection and 27 s idle | 313 | 55 | 3898 | 2406 | 214 | 59 |
+
+Private memory and threads settled. Handles continued growing during the run and stayed elevated at idle. No managed comparison windows survived test collection. Empty WinUI windows in a separate Release process without players also retained a composition handle per close (18 at 10, 68 at 60) and roughly one event per close (429 to 470). This accounts for only part of the playback slope. No production GC or manual closing of framework-owned handles.
+
+All 20 rounds of mixed image and video imports with rapid dismissal and workspace switching passed before the 200 closes. The subsequent cancellation scenario rejected the motion clip on import. The test then attempted Single on an empty queue. This test failure is distinct from the historical WinUI process exit. The harness now records fixture rejection details and checks the queue before proceeding.
+
+The earlier Release crash dump contains two XAML-associated stowed failures (0x8000FFFF and 0x80040111) under 0xC000027B. Neither stack was recoverable from the captured memory ranges. No causal application frame or specific unavailable class was established.
+
+A separate packaged Debug run accepted that clip. Progress reported 591 frames checked at 4.4 s and the first processed frame of 720 at 6.213 s. Maximum observed interval between 100 ms dispatcher polls was 117 ms. Playback during processing, shutdown cancellation, idle scheduler and zero open comparisons passed. The prior watchdog logged gaps between test messages, which do not establish dispatcher deadlock. The original timeout remains unattributed.
+
+The original 200 UI closes averaged 29.685 ms and peaked at 39 ms. In a second Release experiment, explicitly detaching both timeline controllers before disposal produced 4,154 handles at 200 closes and 4,009 after 56 seconds idle (2,451 Event, 214 Composition). This did not improve the trend and was reverted. All 20 additional mixed-import rounds passed. This run accepted the same motion clip, reached frame one in 6.031 s and passed concurrent playback and shutdown cancellation. No causal link between rejection and handle count was established.
+
+Clearing blank window content before close in Debug still yielded 18 to 68 Composition handles between closes 10 and 60. Constructing and disposing players without playback gave 507 events at player 10 and 506 at 40. The additional events seen during actual playback remain unattributed. Future tracing should capture native allocation stacks for playback, decoding and visual attachment separately before changing ownership. No confirmed app-owned native handle was safe to close directly.
+
+A second Debug run cancelled five active motion imports while switching tabs. No cancelled entry appeared. First export frame arrived after 6.106 s with maximum dispatcher poll interval 116 ms. Both Debug runs completed cancellation with idle scheduler and no tracked comparisons. The historical exit did not recur. These targeted tests included both model choices, shared scheduling, image and video comparison, duplicate filtering and collision-safe exports.
+
+Normal Debug and Release x64 builds each had zero warnings and errors. Normal packaged Release started and closed successfully. At 100% on Dark, the guidance dialog focus rectangle previously touched the text. A six-unit inset cleared the text in a fresh keyboard capture. Escape restored focus to Supported video formats. UI Automation exposed 12 focusable comparison controls including playback, seek, mute and volume. High contrast resources use system colors. Actual contrast mode, Narrator speech, other scaling factors and visual comparison focus at those settings remain manual.

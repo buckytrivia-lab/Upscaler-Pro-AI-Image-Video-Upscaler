@@ -66,7 +66,9 @@ public sealed partial class MainPage
         try
         {
             if (closing || XamlRoot == null) return;
-            var body = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            // Keep the scroll viewer's keyboard focus rectangle clear of the first and last glyphs.
+            var body = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true, Margin = new Thickness(6) };
             var dialog = new ContentDialog
             {
                 Title = title,

@@ -188,3 +188,11 @@ Manual acceptance remains open for Windows high contrast, Windows Light with app
 - Debug and Release x64 clean builds, packaged playback 50/50 each, normal Release startup, both models, mixed imports, settings, cancellation, comparison, file safety, 71 image checks and 11 video cases verified. Debug shutdown scenario passed separately after a timeout.
 - Keep acceptance open for the unattributed Release import exit, Debug progress timeout and longer native handle tracing. Complete high contrast, Narrator, scaling, theme mismatch and focus checks before approval.
 - Entry db58a9a synchronized. Phase K commit and live branch verification pending at drafting, reported separately after push. Commit suggestion “Harden comparison shutdown and verify Phase K production reliability”.
+
+## Phase K2 — Release readiness
+
+**GO for Store packaging and package-level validation only.** No packaging or submission performed. Both 200-close runs remained responsive. The historical crash and Debug timeout did not recur. One post-stress import rejection and persistent native handle growth remain risks for heavy sessions. Track them through package testing and reassess before submission, especially if ordinary use reproduces the rejection or responsiveness deteriorates.
+
+- Kept production playback and inference unchanged. Corrected keyboard focus overlap in import guidance. Added opt-in handle sampling, window controls, mixed-import stress, cancellation and dispatcher timing checks. See PERFORMANCE.md for evidence.
+- Clean Debug and Release builds, packaged Release startup and shutdown, automated regression scenarios and keyboard dialog inspection passed. Manually check Windows contrast themes, Narrator, Windows Light with app Dark, focus and clipping at 125%, 150% and 200% across both workspaces and comparisons.
+- Entry c4f4882 synchronized. Commit suggestion “Trace native comparison resources and protect import dialog focus”. Push and live hash verification pending at drafting, recorded in the checkpoint report.

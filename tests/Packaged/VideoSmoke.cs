@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
@@ -12,6 +13,37 @@ namespace Upscaler_Pro___AI_Image___Video_Upscaler;
 
 public sealed partial class MainPage
 {
+    // Windows x64 test only. Read this process's handle table without opening other processes.
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(nint process,int kind,nint data,int size,out int needed);
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryObject(nint handle,int kind,nint data,int size,out int needed);
+
+    private static string HandleTypes()
+    {
+        const int bytes=1024*1024;
+        var table=Marshal.AllocHGlobal(bytes);
+        try
+        {
+            if(IntPtr.Size!=8 || NtQueryInformationProcess(-1,51,table,bytes,out _)!=0)
+                return "snapshot unavailable";
+            long count=Marshal.ReadInt64(table);
+            if(count<0 || count>(bytes-4096-16)/40) return "snapshot overflow";
+            var names=new System.Collections.Generic.Dictionary<int,string>();
+            var info=table+bytes-4096;
+            var types=new int[(int)count];
+            for(int i=0;i<count;i++)
+            {
+                var entry=table+16+40*i;
+                var type=types[i]=Marshal.ReadInt32(entry,28);
+                if(!names.ContainsKey(type) && NtQueryObject(Marshal.ReadIntPtr(entry),2,info,4096,out _)==0)
+                    names[type]=Marshal.PtrToStringUni(Marshal.ReadIntPtr(info,8),Marshal.ReadInt16(info)/2)!;
+            }
+            return string.Join(" ",types.GroupBy(t=>t).OrderByDescending(g=>g.Count())
+                .Select(g=>$"{(names.TryGetValue(g.Key,out var name)?name:g.Key.ToString())}={g.Count()}"));
+        }
+        finally {Marshal.FreeHGlobal(table);}
+    }
     private string smokeLog="";
     private string dialogTitle="";
     private int dialogCount;
@@ -43,6 +75,9 @@ public sealed partial class MainPage
             dialogTitle=dialog.Title.ToString()!;
             dialogCount++;
             Log($"Dialog {dialogTitle} · {dialog.ActualTheme} · {dialog.CloseButtonText}");
+            if(dialog.Content is ScrollViewer { Content: TextBlock body } &&
+                body.Text.StartsWith("motion.mp4",StringComparison.OrdinalIgnoreCase))
+                Log(body.Text.Split("\n\n")[0]);
             DispatcherQueue.TryEnqueue(async ()=>{
                 if(!rapid) await Task.Delay(400);
                 var button=FindButton(dialog,"Close");
@@ -110,6 +145,38 @@ public sealed partial class MainPage
                 await WaitFor(()=>page.Video==video && (!video || videoGpu));
             }
             var shutdown=Path.Combine(tests,"Video","obj","G");
+            if(File.Exists(Path.Combine(shutdown,"window-control.flag")))
+            {
+                bool detach=File.Exists(Path.Combine(shutdown,"detach.flag"));
+                for(int i=1;i<=60;i++)
+                {
+                    var window=new Window { Content=new Grid(), Title="WinUI lifecycle test" };
+                    window.Activate();
+                    await Task.Delay(250);
+                    if(detach) window.Content=null;
+                    window.Close();
+                    if(i%10==0)
+                    {
+                        await Task.Delay(2000);
+                        Log($"Empty window {i} {HandleTypes()}");
+                    }
+                }
+                await Task.Delay(8000);
+                Log("Idle "+HandleTypes());
+                if(detach)
+                {
+                    for(int i=1;i<=40;i++)
+                    {
+                        using var player=new Windows.Media.Playback.MediaPlayer();
+                        player.CommandManager.IsEnabled=false;
+                        if(i%10==0) Log($"Player {i} {HandleTypes()}");
+                    }
+                    await Task.Delay(8000);
+                    Log("Player idle "+HandleTypes());
+                }
+                Log("DONE");
+                return;
+            }
             if(File.Exists(Path.Combine(shutdown,"shutdown-only.flag")))
             {
                 var source=new FileInfo(Path.Combine(shutdown,"motion.mp4"));
@@ -238,7 +305,25 @@ public sealed partial class MainPage
             var g=Path.Combine(obj,"G");
             if(endurance)
             {
-                for(int pass=0;pass<3;pass++)
+                bool extended=File.Exists(Path.Combine(g,"extended.flag"));
+                if(File.Exists(Path.Combine(g,"cancel-import.flag")))
+                {
+                    await Switch(true);
+                    ClearList(Clear,null!);
+                    for(int i=0;i<5;i++)
+                    {
+                        var pending=Import(videos,[Path.Combine(g,"motion.mp4")]);
+                        await Task.Delay(100);
+                        Check(videos.Import!=null,"Import active");
+                        StopAdding(Clear,null!);
+                        await Switch(false);
+                        await pending;
+                        Check(videos.Import==null && videos.Items.Count==0,"Cancelled import on inactive workspace");
+                        await Switch(true);
+                    }
+                    await Switch(false);
+                }
+                for(int pass=0;pass<(extended?20:3);pass++)
                 {
                     rapid=pass!=1;
                     Log($"Import pass {pass}, rapid={rapid}");
@@ -250,6 +335,7 @@ public sealed partial class MainPage
                     await Import(videos,[sample,sample,Path.Combine(src,"pair.wmv")]);
                     Check(videos.Items.Count==1 && dialogTitle=="Video import summary","Filtered mixed video selection");
                     await Switch(false);
+                    if(extended) { await Switch(true); await Switch(false); }
                 }
                 rapid=false;
                 Model.SelectedIndex=1;
@@ -271,6 +357,7 @@ public sealed partial class MainPage
                 {
                     process.Refresh();
                     Log($"{stage} privateMiB={process.PrivateMemorySize64/1048576} handles={process.HandleCount} threads={process.Threads.Count}");
+                    if(extended) Log(HandleTypes());
                 }
                 foreach(var pendingJob in new[]{imageJob,j})
                 {
@@ -284,9 +371,12 @@ public sealed partial class MainPage
                 if(!File.Exists(Path.Combine(g,"shutdown-check.flag")))
                 {
                     ComparisonWindow.Trace=Log;
-                    for(int pair=1;pair<=25;pair++)
+                    int pairs=extended?100:25;
+                    if(extended && File.Exists(Path.Combine(g,"short.flag"))) pairs=25;
+                    for(int pair=1;pair<=pairs;pair++)
                     {
                         await ComparisonWindow.CloseTest(j,Log);
+                        if(extended && pair>3 && pair%5!=0) continue;
                         await Task.Delay(2000);
                         using(var f=File.Open(j.Source,FileMode.Open,FileAccess.Read,FileShare.None)){}
                         using(var f=File.Open(j.Saved,FileMode.Open,FileAccess.Read,FileShare.None)){}
@@ -294,6 +384,12 @@ public sealed partial class MainPage
                     }
                     await Task.Delay(8000);
                     Sample("Idle");
+                    if(pairs>25)
+                        for(int tick=1;tick<=6;tick++)
+                        {
+                            await Task.Delay(8000);
+                            Sample($"Natural idle {8+tick*8}");
+                        }
                     GC.Collect();
                     await Task.Run(GC.WaitForPendingFinalizers);
                     GC.Collect();
@@ -310,14 +406,26 @@ public sealed partial class MainPage
                 Log("Importing motion for cancellation");
                 ClearList(Clear,null!);
                 await Import(videos,[source.FullName]);
+                if(videos.Items.Count!=1)
+                {
+                    // Capture the native failure independently of the import dialog.
+                    await Task.Run(()=>Video.VideoProcessor.ValidateImport(source.FullName,clip,default));
+                    throw new Exception("Motion import rejected, independent validation passed: "+dialogTitle);
+                }
                 var motion=videos.Items.Single();
                 Log($"Motion {motion.State} GPU={videoGpu} start={Start.IsEnabled}");
+                var startup=System.Diagnostics.Stopwatch.StartNew();
                 var shutdownBatch=RunBatch();
+                long previousTick=0, longestInterval=0;
                 for(int i=0;i<300 && !shutdownBatch.IsCompleted && motion.TilePercent<=0;i++)
                 {
                     if(i%40==0) Log($"Waiting for frames {motion.State} {motion.Label}");
                     await Task.Delay(100);
+                    var now=startup.ElapsedMilliseconds;
+                    longestInterval=Math.Max(longestInterval,now-previousTick);
+                    previousTick=now;
                 }
+                Log($"Progress check after {startup.ElapsedMilliseconds}ms, max dispatcher poll interval {longestInterval}ms, busy={scheduler.Busy}, {motion.State} {motion.Label}");
                 if(!scheduler.Busy || motion.TilePercent<=0)
                 {
                     Log($"No frame progress {motion.State} {motion.Label}");
