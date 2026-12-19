@@ -64,7 +64,7 @@ This section applies exclusively to a separate upscaler project. It adds no depe
 ## Shared Git and sandbox safeguards
 
 - At session start compare working directory, repository root, branch and both remote URLs with the approved workspace. Stop on mismatch. Check effective Git author and email including configuration origins and overrides. Distinguish the Windows profile, executing sandbox account, Git author and authenticated hosting account. Never infer authentication from authorship or reveal secrets.
-- Verify source write access without changing source contents. Read-only Git metadata is acceptable on the intended branch. Use read-only Git queries with optional locks disabled. Leave staging, commits, branch changes, pushes, merges, configuration and credentials to the user. Never weaken security or copy identities or project configuration between products.
+- Verify source write access without changing source contents. Use optional locks disabled for read-only Git checks. Before Git writes, verify the repository root, fetch and push URLs and active branch against the approved project. Execute staging, commits and pushes directly in PowerShell. Request sandbox approval whenever required. Keep branch changes, merges, configuration and credentials outside this authorization. Never weaken security or copy identities or project configuration between products.
 - Require future sessions to read both AGENTS.md and WINDOWS_APP_STANDARDS.md. Retrieve shared standards read-only from approved sources and report conflicting versions.
 
 ## Autonomous correction rule
@@ -78,10 +78,10 @@ Within an approved milestone, independently fix minor syntax, XML, XAML, compila
 - Every completed milestone must have a Git checkpoint.
 - Prefer separate commits for each milestone with meaningful commit messages.
 - Push completed milestone commits to the correct remote branch.
-- Verify successful remote synchronization.
+- After pushing, compare the full local hash from `git rev-parse HEAD` with the live branch hash from `git ls-remote --exit-code origin refs/heads/<branch>`. Check working tree status and stop on any synchronization discrepancy.
 - Never assume that a successful local build means the work is safely backed up.
-- Before committing, inspect staged changes for credentials, secrets, model weights, temporary files and generated build artifacts.
-- Never force-push or bypass security restrictions.
+- Stage only files in scope. Before committing, review the complete staged diff and check it for credentials, secrets, model weights, temporary files and generated build artifacts.
+- Never modify unrelated repositories or force-push without explicit user approval. Never bypass security restrictions.
 
 ### Unattended development
 
@@ -89,7 +89,7 @@ Before authorizing multiple milestones without user supervision:
 
 - Establish a working Git commit and push workflow.
 - Verify whether the agent has the necessary Git permissions.
-- If Git writes are restricted, arrange manual checkpoints before unattended development begins.
+- If Git writes require approval, request it through the sandbox. If access remains blocked, stop at the checkpoint and report the pending steps.
 - Do not silently accumulate multiple uncommitted milestones.
 - Any exception must be explicitly approved by the user.
 
