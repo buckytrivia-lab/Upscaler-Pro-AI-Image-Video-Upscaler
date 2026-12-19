@@ -152,3 +152,10 @@ Validate the encoded test fixture itself before relying on a negative test. Nati
 - Verify Windows accessibility event subscriptions in the packaged desktop process. If an event is unavailable, sample current settings on activation and theme changes. Never make startup depend on an optional notification.
 - Isolate UI test preferences from user settings. Test preview, Cancel, Save and restart using the real dialog and store. Keep screenshots and diagnostic output outside tracked files.
 - Measure repeated media window opens and closes after warm-up. Include pending seeks, recovery time, settled handle counts and exclusive file reopen checks. Report forced collection separately and never add forced collection to production as a leak remedy.
+
+## Endurance diagnostics and window ownership
+
+- Register cleanup before asynchronous loading begins. After each await, verify that the destination is still live and owned by the same request. A stale failed request must never remove a newer window for the same item.
+- In isolated packaged tests, timestamp individual native cleanup calls. Use a watchdog independent of the dispatcher and bound each wait. Never terminate a normal user process as a test timeout.
+- For playback checks, observe the media clock advancing with a deadline. An enabled Play button or a fixed sleep is insufficient. Record player and buffering state on timeout.
+- Compare warm, repeated and idle resource counts. Report private memory, handles and threads separately. Exclusive file reopen and weak references provide additional evidence about ownership. A successful rerun alone cannot identify an earlier crash.

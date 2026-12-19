@@ -15,7 +15,27 @@ public sealed partial class MainPage
     private string smokeLog="";
     private string dialogTitle="";
     private int dialogCount;
-    private void Log(string message)=>File.AppendAllText(smokeLog,message+Environment.NewLine);
+    private readonly object logLock=new();
+    private long lastActivity;
+    private bool rapid;
+    private void Log(string message)
+    {
+        lock(logLock)
+        {
+            System.Threading.Interlocked.Exchange(ref lastActivity,Environment.TickCount64);
+            File.AppendAllText(smokeLog,$"{DateTime.UtcNow:HH:mm:ss.fff} {message}"+Environment.NewLine);
+        }
+    }
+    private void Watch(object? unused)
+    {
+        var gap=Environment.TickCount64-System.Threading.Interlocked.Read(ref lastActivity);
+        if(gap<15000) return;
+        using var process=System.Diagnostics.Process.GetCurrentProcess();
+        lock(logLock)
+            File.AppendAllText(smokeLog,$"STALL {gap}ms threads={process.Threads.Count} handles={process.HandleCount} CPU={process.TotalProcessorTime}"+Environment.NewLine);
+        // Only the opt-in test process, never a normal application instance.
+        if(gap>45000) Environment.Exit(124);
+    }
 
     partial void ObserveDialog(ContentDialog dialog)
     {
@@ -24,7 +44,7 @@ public sealed partial class MainPage
             dialogCount++;
             Log($"Dialog {dialogTitle} · {dialog.ActualTheme} · {dialog.CloseButtonText}");
             DispatcherQueue.TryEnqueue(async ()=>{
-                await Task.Delay(400);
+                if(!rapid) await Task.Delay(400);
                 var button=FindButton(dialog,"Close");
                 Log("Close brush "+(button?.Background as Microsoft.UI.Xaml.Media.SolidColorBrush)?.Color);
                 dialog.Hide();
@@ -71,6 +91,8 @@ public sealed partial class MainPage
             string src=Path.Combine(tests,"Video","obj","PhaseF");
             string output=Directory.CreateDirectory(Path.Combine(tests,"Video","obj","smoke-"+Guid.NewGuid().ToString("N"))).FullName;
             smokeLog=Path.Combine(output,"checks.log");
+            Log($"PID {Environment.ProcessId}");
+            using var watchdog=new System.Threading.Timer(Watch,null,5000,5000);
             Application.Current.UnhandledException+=(_,e)=>Log($"Unhandled {e.Message} {e.Exception}");
             void Check(bool ok,string message)
             {
@@ -128,12 +150,13 @@ public sealed partial class MainPage
                 Log("DONE");
                 return;
             }
+            rapid=File.Exists(Path.Combine(shutdown,"rapid.flag"));
             bool endurance=File.Exists(Path.Combine(shutdown,"endurance.flag"));
             if(endurance)
             {
                 Check(shell.RequestedTheme==ElementTheme.Dark && Directory.Exists(host.Preferences.Folder),"Dark restart and folder");
                 shell.RequestedTheme=ElementTheme.Default;
-                await Task.Delay(400);
+                if(!rapid) await Task.Delay(400);
                 Log($"System resolves {shell.ActualTheme} scale {XamlRoot.RasterizationScale}");
             }
             shell.RequestedTheme=ElementTheme.Light;
@@ -215,6 +238,28 @@ public sealed partial class MainPage
             var g=Path.Combine(obj,"G");
             if(endurance)
             {
+                for(int pass=0;pass<3;pass++)
+                {
+                    rapid=pass!=1;
+                    Log($"Import pass {pass}, rapid={rapid}");
+                    ClearList(Clear,null!);
+                    await Import(images,[image,image,Path.Combine(src,"missing.png")]);
+                    Check(images.Items.Count==1 && dialogTitle=="Image import summary","Filtered mixed image selection");
+                    await Switch(true);
+                    ClearList(Clear,null!);
+                    await Import(videos,[sample,sample,Path.Combine(src,"pair.wmv")]);
+                    Check(videos.Items.Count==1 && dialogTitle=="Video import summary","Filtered mixed video selection");
+                    await Switch(false);
+                }
+                rapid=false;
+                Model.SelectedIndex=1;
+                await RunBatch();
+                Check(images.Items.Single().Ready && images.Items.Single().Label.Contains("Fast Upscale"),"Fast image export");
+                await Switch(true);
+                VideoModel.SelectedIndex=1;
+                await WaitFor(()=>videoGpu);
+                await RunBatch();
+                Check(videos.Items.Single().Ready && videos.Items.Single().Label.Contains("Enhanced Quality"),"Quality video export");
                 var source=new FileInfo(Path.Combine(g,"motion.mp4"));
                 var clip=Video.Media.Inspect(source.FullName);
                 var j=new MediaJob(source,(uint)clip.Width,(uint)clip.Height,clip)
@@ -225,23 +270,72 @@ public sealed partial class MainPage
                 void Sample(string stage)
                 {
                     process.Refresh();
-                    Log($"{stage} privateMiB={process.PrivateMemorySize64/1048576} handles={process.HandleCount}");
+                    Log($"{stage} privateMiB={process.PrivateMemorySize64/1048576} handles={process.HandleCount} threads={process.Threads.Count}");
                 }
-                for(int pair=1;pair<=15;pair++)
+                foreach(var pendingJob in new[]{imageJob,j})
                 {
-                    await ComparisonWindow.CloseTest(j,Log);
-                    await Task.Delay(2000);
-                    using(var f=File.Open(j.Source,FileMode.Open,FileAccess.Read,FileShare.None)){}
-                    using(var f=File.Open(j.Saved,FileMode.Open,FileAccess.Read,FileShare.None)){}
-                    Sample(pair<=3?$"Warm {pair*2}":$"Settled {pair*2}");
+                    var pendingWindow=new ComparisonWindow(pendingJob,ElementTheme.Dark);
+                    pendingWindow.Activate();
+                    var loading=pendingWindow.LoadAsync(pendingJob);
+                    pendingWindow.Close();
+                    await loading;
+                    Check(pendingWindow.Released,"Close during asynchronous open");
                 }
-                await Task.Delay(8000);
-                Sample("Idle");
-                GC.Collect();
-                await Task.Run(GC.WaitForPendingFinalizers);
-                GC.Collect();
-                await Task.Delay(3000);
-                Sample("Collected");
+                if(!File.Exists(Path.Combine(g,"shutdown-check.flag")))
+                {
+                    ComparisonWindow.Trace=Log;
+                    for(int pair=1;pair<=25;pair++)
+                    {
+                        await ComparisonWindow.CloseTest(j,Log);
+                        await Task.Delay(2000);
+                        using(var f=File.Open(j.Source,FileMode.Open,FileAccess.Read,FileShare.None)){}
+                        using(var f=File.Open(j.Saved,FileMode.Open,FileAccess.Read,FileShare.None)){}
+                        Sample(pair<=3?$"Warm {pair*2}":$"Settled {pair*2}");
+                    }
+                    await Task.Delay(8000);
+                    Sample("Idle");
+                    GC.Collect();
+                    await Task.Run(GC.WaitForPendingFinalizers);
+                    GC.Collect();
+                    await Task.Delay(3000);
+                    Sample("Collected");
+                    Log($"Comparison objects alive after collection: {ComparisonWindow.Observed.Count(w=>w.IsAlive)} of {ComparisonWindow.Observed.Count}");
+                    for(int tick=0;tick<3;tick++)
+                    {
+                        await Task.Delay(8000);
+                        Sample($"Quiet {(tick+1)*8}");
+                    }
+                    ComparisonWindow.Trace=null;
+                }
+                Log("Importing motion for cancellation");
+                ClearList(Clear,null!);
+                await Import(videos,[source.FullName]);
+                var motion=videos.Items.Single();
+                Log($"Motion {motion.State} GPU={videoGpu} start={Start.IsEnabled}");
+                var shutdownBatch=RunBatch();
+                for(int i=0;i<300 && !shutdownBatch.IsCompleted && motion.TilePercent<=0;i++)
+                {
+                    if(i%40==0) Log($"Waiting for frames {motion.State} {motion.Label}");
+                    await Task.Delay(100);
+                }
+                if(!scheduler.Busy || motion.TilePercent<=0)
+                {
+                    Log($"No frame progress {motion.State} {motion.Label}");
+                    scheduler.CancelCurrent();
+                    await shutdownBatch;
+                    throw new Exception("Motion export did not start");
+                }
+                await ComparisonWindow.CloseTest(j,Log);
+                Check(scheduler.Busy,"Playback during export");
+                var lastWindow=new ComparisonWindow(j,ElementTheme.Dark);
+                comparisons.Add(j,lastWindow);
+                lastWindow.Activate();
+                await lastWindow.LoadAsync(j);
+                host.Closed+=(_,_)=>Log($"Closed busy={scheduler.Busy} comparisons={comparisons.Count} state={videos.Items.Single().State}");
+                nativeClose=PostMessageW(WinRT.Interop.WindowNative.GetWindowHandle(host),0x10,0,0);
+                Check(nativeClose,"Native shutdown during processing");
+                await shutdownBatch;
+                await WaitFor(()=>!scheduler.Busy && comparisons.Count==0 && motion.State==JobState.Cancelled);
                 Log("DONE");
                 return;
             }
@@ -370,30 +464,58 @@ public sealed partial class MainPage
 
 public sealed partial class ComparisonWindow
 {
+    internal bool Released=>disposed && primary==null && secondary==null && monitor==null &&
+        inputSource==null && outputSource==null && timeline==null;
+    internal static readonly System.Collections.Generic.List<WeakReference> Observed=new();
+    internal static Action<string>? Trace;
+    partial void TraceStage(string stage)=>Trace?.Invoke(stage);
+
+    private async Task WaitForPlayback(Action<string> log)
+    {
+        var start=Environment.TickCount64;
+        while(!disposed && timeline!=null && timeline.Position.TotalMilliseconds<50)
+        {
+            if(Environment.TickCount64-start>=5000)
+                throw new TimeoutException($"Playback did not advance: clock={timeline.State}, players={primary?.PlaybackSession.PlaybackState}/{secondary?.PlaybackSession.PlaybackState}, buffering={bufferPause}, play={resume}, seek={pending}");
+            await Task.Delay(25);
+        }
+        if(disposed || timeline==null) throw new Exception("Playback closed during startup");
+        log($"Clock advanced after {Environment.TickCount64-start}ms");
+    }
+
     internal static async Task CloseTest(MediaJob job,Action<string> log)
     {
         for(int i=0;i<2;i++)
         {
+            log("Construct comparison");
             var watch=System.Diagnostics.Stopwatch.StartNew();
             var w=new ComparisonWindow(job,ElementTheme.Dark);
+            if(Trace!=null) Observed.Add(new WeakReference(w));
             w.Activate();
             try
             {
+                log("Load media");
                 await w.LoadAsync(job);
                 for(int k=0;k<100 && !w.PlayButton.IsEnabled;k++) await Task.Delay(100);
                 if(!w.PlayButton.IsEnabled) throw new Exception("Not ready");
+                log("Start playback");
                 w.TogglePlayback(w,null!);
-                await Task.Delay(350);
+                await w.WaitForPlayback(log);
+                await Task.Delay(150);
                 log($"Playing {watch.ElapsedMilliseconds}ms");
                 watch.Restart();
                 if(i==1) w.Seek.Value=12;
             }
             finally
             {
+                log("Close requested");
                 w.Close();
                 log($"Closed {(i==1?"seeking":"playing")} {watch.ElapsedMilliseconds}ms");
             }
-            if(!w.disposed) throw new Exception("Players not released");
+            var drain=System.Diagnostics.Stopwatch.StartNew();
+            await PendingRelease.WaitAsync(TimeSpan.FromSeconds(5));
+            log($"Drained {drain.ElapsedMilliseconds}ms");
+            if(!w.Released) throw new Exception("Players not released");
         }
         log("PASS close playing and pending seek");
     }
@@ -410,6 +532,7 @@ public sealed partial class ComparisonWindow
             if(!w.PlayButton.IsEnabled || !w.SideBySide) throw new Exception("Open failed "+w.PlaybackStatus.Text);
             log($"Opened {job.Name} {theme} {sw.ElapsedMilliseconds}ms duration={w.Seek.Maximum} audioMuted={w.primary!.IsMuted}/{w.secondary!.IsMuted}");
             w.TogglePlayback(w,null!);
+            await w.WaitForPlayback(log);
             double peak=0;
             for(int i=0;i<(sustained?120:3);i++)
             {
@@ -449,7 +572,7 @@ public sealed partial class ComparisonWindow
             if(!w.ended) throw new Exception("Did not reach end");
             log($"end={w.ended} clock={w.timeline!.Position.TotalSeconds:F3}");
         }
-        finally {w.Close();}
+        finally {w.Close(); await PendingRelease.WaitAsync(TimeSpan.FromSeconds(5));}
     }
 }
 

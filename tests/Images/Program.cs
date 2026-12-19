@@ -245,12 +245,28 @@ try
             }
             Check(!results[0].SequenceEqual(results[1]),"AI differs from conventional");
             Check(results[1].Zip(results[2],(a,b)=>Math.Abs(a-b)).Max()<=1,"provider parity within one code value");
+            var fault=new ImageGpuFault();
+            var recovered=await ImageProcessor.ResizeAsync(small,dir,4,OutputFormat.Png,default,ai:model,tiles:fault);
+            var recoveredPixels=await Read(recovered.Path);
+            Check(recovered.Stats?.Provider=="CPU fallback" && results[1].SequenceEqual(recoveredPixels),
+                fault.Injected ? "GPU loss after inference retries on CPU with identical pixels" : "CPU fallback without GPU");
             if (Environment.GetEnvironmentVariable("UPSCALER_TEST_SAMPLE") is string sample)
                 File.Copy(small,sample,false);
         }
     }
 }
 finally { await ImageProcessor.EndBatchAsync(); Directory.Delete(dir,true); }
+
+sealed class ImageGpuFault : IProgress<TileProgress>
+{
+    public bool Injected { get; private set; }
+    public void Report(TileProgress tile)
+    {
+        if(tile.Provider!="DirectML" || tile.Completed!=1) return;
+        Injected=true;
+        throw new OutOfMemoryException("Simulated image GPU failure after first tile");
+    }
+}
 
 sealed class CancelAtEncode(CancellationTokenSource source) : IProgress<string>
 {

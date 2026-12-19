@@ -57,7 +57,7 @@ public sealed partial class MainPage : Page
     private void TrackCompare(object sender, RoutedEventArgs e)
     {
         compareButtons.Add((Button)sender);
-        if (!outputCheck.IsEnabled) outputCheck.Start();
+        if (!closing && !outputCheck.IsEnabled) outputCheck.Start();
     }
 
     private void UntrackCompare(object sender, RoutedEventArgs e)
@@ -74,7 +74,10 @@ public sealed partial class MainPage : Page
         try
         {
             foreach (var button in compareButtons.ToArray())
-                if (button.DataContext is MediaJob job && job.Ready) await job.CheckOutputAsync();
+            {
+                if (closing) break;
+                if (button.IsLoaded && button.DataContext is MediaJob job && job.Ready) await job.CheckOutputAsync();
+            }
         }
         finally { checking = false; }
     }
@@ -114,6 +117,7 @@ public sealed partial class MainPage : Page
     {
         closing = true;
         outputCheck.Stop();
+        compareButtons.Clear();
         var windows = comparisons.Values.ToArray();
         comparisons.Clear();
         foreach (var window in windows) window.Close();
@@ -122,12 +126,29 @@ public sealed partial class MainPage : Page
     private void Closing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
     {
         CloseComparisons();
-        if (!scheduler.Busy && activeBatch==null && images.Import == null && videos.Import == null) return;
+        var cleanup = ComparisonWindow.PendingRelease;
+        bool releasing = !cleanup.IsCompleted;
+        if (!scheduler.Busy && activeBatch==null && images.Import == null && videos.Import == null &&
+            !releasing && !waitingForRelease) return;
+        if (releasing && !waitingForRelease)
+        {
+            waitingForRelease = true;
+            _ = FinishClosingAsync(cleanup);
+        }
         args.Cancel = true;
         scheduler.PauseRequested = true;
         scheduler.CancelCurrent();
         images.Import?.Cancel();
         videos.Import?.Cancel();
+    }
+
+    private bool waitingForRelease;
+    private async Task FinishClosingAsync(Task cleanup)
+    {
+        await Task.Yield();
+        await Task.WhenAny(cleanup, Task.Delay(TimeSpan.FromSeconds(5)));
+        waitingForRelease = false;
+        if (closing) Refresh();
     }
 
     private void Navigate(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -246,7 +267,7 @@ public sealed partial class MainPage : Page
 
     private void Refresh()
     {
-        if (closing && !scheduler.Busy && activeBatch==null && images.Import == null && videos.Import == null)
+        if (closing && !waitingForRelease && !scheduler.Busy && activeBatch==null && images.Import == null && videos.Import == null)
         {
             host.Close();
             return;
@@ -386,18 +407,19 @@ public sealed partial class MainPage : Page
 
     private async void LoadThumb(Image image)
     {
+        if (closing || !image.IsLoaded) return;
         image.Source = null;
         if (image.DataContext is not MediaJob job) return;
         await thumbnails.WaitAsync();
         try
         {
-            if (!image.IsLoaded || image.DataContext != job) return;
+            if (closing || !image.IsLoaded || image.DataContext != job) return;
             var file = await StorageFile.GetFileFromPathAsync(job.Source);
             using var stream = await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 100);
-            if (stream == null) return;
+            if (stream == null || closing || !image.IsLoaded || image.DataContext != job) return;
             var bitmap = new BitmapImage { DecodePixelWidth = 100 };
             await bitmap.SetSourceAsync(stream);
-            if (image.DataContext == job) image.Source = bitmap;
+            if (!closing && image.IsLoaded && image.DataContext == job) image.Source = bitmap;
         }
         catch (Exception) { /* Windows may not have a thumbnail handler for this file. */ }
         finally { thumbnails.Release(); }
@@ -619,20 +641,35 @@ public sealed partial class MainPage : Page
             return;
         }
         if (comparisons.TryGetValue(job, out var existing)) { existing.Activate(); return; }
+        ComparisonWindow? window = null;
         try
         {
             job.VerifySource();
             if (File.GetLastWriteTimeUtc(job.Saved).Ticks != job.OutputRevision) throw new IOException();
-            var window = new ComparisonWindow(job, host.Content is FrameworkElement shell ? shell.RequestedTheme : ElementTheme.Default);
+            window = new ComparisonWindow(job, host.Content is FrameworkElement shell ? shell.RequestedTheme : ElementTheme.Default);
             comparisons.Add(job, window);
-            window.Closed += (_, _) => comparisons.Remove(job);
+            window.Closed += OnClosed;
+            void OnClosed(object closed, WindowEventArgs args)
+            {
+                window.Closed -= OnClosed;
+                if (comparisons.TryGetValue(job, out var current) && current == window)
+                    comparisons.Remove(job);
+            }
             window.Activate();
             await window.LoadAsync(job);
         }
         catch (Exception)
         {
-            if (comparisons.Remove(job, out var window)) window.Close();
-            page.Message = "Comparison unavailable. Check that the original and output are unchanged and readable.";
+            // Failure of a previous async load must never close a replacement window.
+            if (window != null)
+            {
+                if (!comparisons.TryGetValue(job, out var current) || current != window) return;
+                window.Close();
+            }
+            if (closing) return;
+            page.Message = ComparisonWindow.PendingRelease.IsCompleted
+                ? "Comparison unavailable. Check that the original and output are unchanged and readable."
+                : "The previous comparison is still closing. Try again in a moment.";
             Refresh();
         }
     }

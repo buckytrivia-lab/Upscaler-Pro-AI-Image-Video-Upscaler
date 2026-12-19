@@ -26,11 +26,19 @@ public sealed partial class ComparisonWindow
     private bool bufferPause;
     private double lastPicture, frameRate;
 
-    private void CloseComparison(object sender, WindowEventArgs args) => ReleasePlayback();
+    private void CloseComparison(object sender, WindowEventArgs args)
+    {
+        Closed -= CloseComparison;
+        Surface.KeyDown -= EscapeFullscreen;
+        ReleasePlayback();
+    }
+
+    // Only the UI dispatcher updates this barrier. Retain no XAML references in
+    // native shutdown work. Prevent rapid reopen from piling up decoder sessions.
+    internal static Task PendingRelease { get; private set; } = Task.CompletedTask;
 
     private async Task OpenVideo(MediaJob job)
     {
-        Closed += CloseComparison;
         Transport.Visibility = Visibility.Visible;
         Mute.IsEnabled = Volume.IsEnabled = job.Clip!.Audio;
         frameRate = job.Clip.Fps;
@@ -39,6 +47,12 @@ public sealed partial class ComparisonWindow
         if (disposed) return;
         var output = await StorageFile.GetFileFromPathAsync(job.Saved);
         if (disposed) return;
+        while (!PendingRelease.IsCompleted)
+        {
+            PlaybackStatus.Text = "Closing previous comparison…";
+            await PendingRelease.WaitAsync(TimeSpan.FromSeconds(5));
+            if (disposed) return;
+        }
         timeline = new MediaTimelineController();
         primary = new MediaPlayer();
         secondary = new MediaPlayer();
@@ -64,7 +78,12 @@ public sealed partial class ComparisonWindow
         var view = new MediaPlayerElement { AreTransportControlsEnabled = false, Stretch = Stretch.Uniform, IsHitTestVisible = false };
         parent.Children.Add(view);
         view.SetMediaPlayer(player);
-        player.Source = source;
+        try { player.Source = source; }
+        catch
+        {
+            view.SetMediaPlayer(null);
+            throw;
+        }
         return view;
     }
 
@@ -84,11 +103,17 @@ public sealed partial class ComparisonWindow
         catch (Exception) { System.Diagnostics.Debug.WriteLine(reason); }
     }
 
+    partial void TraceStage(string stage);
+
     private void ReleasePlayback()
     {
         if (disposed) return;
         disposed = true;
-        Closed -= CloseComparison;
+        if (primary == null && secondary == null)
+        {
+            Original.Source = Enhanced.Source = null;
+            return;
+        }
         if (monitor != null)
         {
             monitor.Stop();
@@ -98,22 +123,34 @@ public sealed partial class ComparisonWindow
         {
             try { action(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
         }
+        TraceStage("pause");
         Safe(() => timeline?.Pause());
+        // Detach both visual surfaces before shutting down either synchronized player.
         void Detach(MediaPlayer? player, MediaPlayerElement? view)
         {
             if (player == null) return;
             Safe(() => player.MediaFailed -= PlaybackFailed);
+            TraceStage("detach view");
             Safe(() => view?.SetMediaPlayer(null));
-            Safe(() => player.Source = null);
-            Safe(player.Dispose);
         }
         Detach(primary, originalVideo);
         Detach(secondary, enhancedVideo);
         Safe(() => Left.Children.Clear());
         Safe(() => Right.Children.Clear());
         originalVideo = enhancedVideo = null;
-        Safe(() => inputSource?.Dispose());
-        Safe(() => outputSource?.Dispose());
+        // Source reset and Close can both wait for native playback callbacks.
+        // Leave the dispatcher free to process those callbacks during disposal.
+        static Task Shutdown(MediaPlayer? first, MediaPlayer? second, MediaSource? input,
+            MediaSource? output, MediaTimelineController? clock) => Task.Run(() =>
+        {
+            Safe(() => first?.Dispose());
+            Safe(() => second?.Dispose());
+            Safe(() => input?.Dispose());
+            Safe(() => output?.Dispose());
+            GC.KeepAlive(clock);
+        });
+        var release = Shutdown(primary, secondary, inputSource, outputSource, timeline);
+        PendingRelease = PendingRelease.IsCompleted ? release : Task.WhenAll(PendingRelease, release);
         primary = secondary = null;
         timeline = null;
         monitor = null;
@@ -165,7 +202,7 @@ public sealed partial class ComparisonWindow
 
     private void MonitorPlayback(object? sender, object args)
     {
-        if (timeline == null || primary == null || secondary == null) return;
+        if (disposed || timeline == null || primary == null || secondary == null) return;
         try
         {
             long now = Environment.TickCount64;

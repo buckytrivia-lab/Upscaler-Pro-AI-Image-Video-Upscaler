@@ -180,3 +180,11 @@ Verified clean c16e7ca against the remote feature branch. Independent selectors 
 Debug and Release x64 built with zero errors and warnings. Standard packaged Release launched, responded and closed normally. The isolated packaged UI test verified theme preview, cancellation, persistence across restart, dialogs, image and video AI exports and both comparison windows. Reviewed Light video and Dark image captures at 100%. Image regression passed 70 checks. See PERFORMANCE.md for 30 Release cycles, a separate Debug hang and the earlier automated import exit.
 
 Manual acceptance remains open for Windows high contrast, Windows Light with app Dark, higher DPI, keyboard and Narrator traversal, hover/pressed/focus/disabled states, rapid dialog dismissal and long comparison sessions. Commit and remote synchronization pending user action. Suggested commit — Polish model labels, dialog accents and workspace accessibility.
+
+## Phase K — Production reliability checkpoint
+
+**NO-GO for Store packaging.** Feature freeze retained. Detached both playback surfaces before asynchronous native teardown, guarded late UI callbacks and added bounded packaged diagnostics and image fallback coverage. See PERFORMANCE.md for timings and acceptance evidence.
+
+- Debug and Release x64 clean builds, packaged playback 50/50 each, normal Release startup, both models, mixed imports, settings, cancellation, comparison, file safety, 71 image checks and 11 video cases verified. Debug shutdown scenario passed separately after a timeout.
+- Keep acceptance open for the unattributed Release import exit, Debug progress timeout and longer native handle tracing. Complete high contrast, Narrator, scaling, theme mismatch and focus checks before approval.
+- Entry db58a9a synchronized. Phase K commit and live branch verification pending at drafting, reported separately after push. Commit suggestion “Harden comparison shutdown and verify Phase K production reliability”.

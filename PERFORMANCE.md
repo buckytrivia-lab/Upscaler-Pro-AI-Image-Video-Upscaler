@@ -344,3 +344,30 @@ The Release run exercised both model defaults and help, genuine DirectML exports
 For the 30-second motion pair, each cycle opened both players, started playback and closed during playback or immediately after requesting a seek. After every pair the driver waited two seconds and opened both media files exclusively. Six warm-up closes yielded 2132/2171/2214 process handles. Subsequent pair samples through close 30 were 2099/2143/2196/2179/2231/2269/2308/2214/2250/2301/2328/2374. Private memory ranged 388–419 MiB after warm-up. The 30 close calls including alternate seek requests took 19–39 ms (mean 27.5 ms). After eight additional idle seconds, 2232 handles and 290 MiB remained. A test-only managed collection and three more seconds yielded 2134 handles and 276 MiB. Counts rose during churn and returned near warm-up after settling. No persistent handle leak established. No production collection or playback redesign.
 
 A separate Debug run stalled after 20 closes, recovered, then stopped responding after 24 and required termination of the test process. An earlier Release smoke run exited during mixed import after immediate programmatic dialog dismissal. With the test waiting 400 ms after dialog opening for template inspection, mixed import passed in both configurations. Neither incident has a proven root cause. Retest rapid dismissal and prolonged repeated closes interactively. No claim of a complete hang fix.
+
+## Phase K — stability investigation
+
+The original import incident has a Windows Error Reporting signature of 0x8000FFFF (StackHash12_41a, WinUI stowed exception 0xC000027B). The record identifies no failing application frame. The opt-in driver now timestamps imports and native teardown, captures unhandled exceptions, tests immediate dialog dismissal as well as delayed inspection and reports liveness off the UI thread. The test watchdog reports inactivity after 15 s and bounds a stalled test at approximately 45–50 s. It is absent in production.
+
+On the GTX 1650 system, initial instrumented Debug and Release each completed 50 cycles. The first Release run included a 1,147 ms close with 1,128 ms between clearing the original source and starting disposal. On a subsequent Release run with both surfaces already detached, cycle 6 (pending seek) blocked for 26,830 ms inside the second player Source reset. The watchdog logged two stalls with unchanged process CPU time. The operation eventually returned, with a 26,870 ms close. Removing the explicit resets alone reproduced a block inside disposal of the second player in Debug. The watchdog stopped that isolated test after 45.58 s without progress. The final change also moves player and source disposal off the dispatcher after both visual surfaces detach. The evidence localizes this reproduced stall. There is no stack proving the original Phase J Debug stall was identical.
+
+A separate test assumption also failed. The short transport check sampled a paused clock at 300 ms. A successful run required 390 ms before observing 50 ms of playback. The test now waits up to five seconds for clock advancement with diagnostics on failure. This changes test timing only.
+
+### Phase K final packaged results
+
+Each configuration completed 50 consecutive real-motion playback closes, alternating playing and seeking. Both files reopened exclusively after release. UI close and additional native drain times in milliseconds are range (mean).
+
+| x64 | UI close | Additional drain | Close 6 | Close 50 | Idle 8 s | Test GC + 3 s | Additional 24 s idle |
+|---|---|---|---|---|---|---|---|
+| Debug | 25–35 (27.76) | 10–88 (14.26) | 387/2197/84 | 424/2612/78 | 311/2453/56 | 293/2421/57 | 291/2377/53 |
+| Release | 27–44 (30.44) | 10–16 (12.22) | 400/2151/78 | 415/2568/76 | 295/2434/57 | 288/2396/58 | 288/2369/54 |
+
+Samples give private MiB / handles / threads. Zero of 50 comparison windows remained reachable after collection in either configuration. Handles fell during idle but remained 180 and 218 above warm-up respectively. A longer run with handle-type tracing is needed to establish a plateau or identify a leak. Production does not force collection.
+
+Three rounds of mixed valid, duplicate and invalid imports per workspace did not reproduce the historical Release exit. Its cause remains unknown. Release passed the combined run including repeated exports, both models in both workspaces, comparison during active processing and shutdown cancellation. Two Fast Upscale 2× fixture exports measured 3.93 and 4.11 processing FPS. Short-pair peak player clock differences were 0.020 ms Debug and 0.021 ms Release. These measure reported positions only.
+
+After Debug cycle 50 the separate shutdown scenario exceeded a 30 s wait for active tile progress. The app exited cleanly. A focused rerun with progress logging checked 599 frames in 4.4 s, played comparisons during GPU processing and shut down with the job cancelled, scheduler idle and zero tracked comparisons. The initial timeout remains unexplained. No incomplete output remained.
+
+Normal Debug and Release x64 builds each had zero errors and warnings. Packaged tests ran in both configurations. Normal Release startup and shutdown passed after restoring the production build. All 71 image checks and 11 video safety cases passed, including pixel-identical image CPU recovery after injected GPU loss and video failure without CPU fallback. Verified all 15 production assets including four model file hashes and two license notices. No personal media or experimental models found. Network disconnection was not physically tested.
+
+At 100% scaling on Windows Dark, keyboard navigation switched workspaces, opened format guidance and returned focus on Escape. UI Automation exposed names and model help. System resolved Dark. Light preview, Cancel, Dark Save, folder persistence and restart passed. Dialog accents were #AA4400 in Light and #FF801D in Dark. Physical high contrast, Narrator speech, Windows Light with app Dark, visual focus and pointer states and 125%, 150% and 200% scaling remain manual checks.

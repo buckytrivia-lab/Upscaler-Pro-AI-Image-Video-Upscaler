@@ -35,15 +35,19 @@ public sealed partial class ComparisonWindow : Window
         ToolTipService.SetToolTip(Before, job.Source);
         ToolTipService.SetToolTip(After, job.Saved);
         Engine.Text = job.DisplayEngine + " · Generated details may differ from the original.";
-        Surface.KeyDown += (_, e) =>
-        {
-            if (e.Key == VirtualKey.Escape && AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
-                AppWindow.SetPresenter(AppWindowPresenterKind.Default);
-        };
+        Closed += CloseComparison;
+        Surface.KeyDown += EscapeFullscreen;
+    }
+
+    private void EscapeFullscreen(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape && AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+            AppWindow.SetPresenter(AppWindowPresenterKind.Default);
     }
 
     internal async Task LoadAsync(MediaJob job)
     {
+        if (disposed) return;
         if (job.Clip != null)
         {
             await OpenVideo(job);
@@ -57,8 +61,12 @@ public sealed partial class ComparisonWindow : Window
             await bitmap.SetSourceAsync(input);
             return bitmap;
         }
-        Original.Source = await Load(job.Source);
-        Enhanced.Source = await Load(job.Saved);
+        var original = await Load(job.Source);
+        if (disposed) return;
+        var enhanced = await Load(job.Saved);
+        if (disposed) return;
+        Original.Source = original;
+        Enhanced.Source = enhanced;
         Draw();
     }
 
@@ -66,7 +74,7 @@ public sealed partial class ComparisonWindow : Window
     private double Dpi => Surface.XamlRoot?.RasterizationScale ?? 1;
     private void Draw()
     {
-        if (width == 0 || Split == null || Stage.ActualWidth < 2 || Stage.ActualHeight < 2) return;
+        if (disposed || width == 0 || Split == null || Stage.ActualWidth < 2 || Stage.ActualHeight < 2) return;
         double area = Stage.ActualWidth, h = Stage.ActualHeight;
         double pane = SideBySide ? area / 2 : area;
         double scale = zoom == 0 ? FitScale : zoom / Dpi;
